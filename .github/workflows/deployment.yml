@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'Dockerfile'
+      - 'Dockerfile.minimal'
       - 'Dockerfile.models'
       - 'compose.models.yaml'
       - 'compose.monitoring.yaml'
@@ -37,6 +38,7 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose up -d --build
       - run: python -m scripts.deployment_smoke
+      - run: docker compose exec -T api python -c 'from PIL import Image,ImageDraw; import pytesseract; im=Image.new("RGB",(800,200),"white"); ImageDraw.Draw(im).text((20,20),"Hemoglobin 12",fill="black",font_size=48); assert "Hemoglobin" in pytesseract.image_to_string(im)'
       - run: bash scripts/backup_restore_smoke.sh
       - run: docker compose ps
       - run: docker image inspect "$(docker compose images -q api)" --format '{{.Size}}'
