@@ -1,5 +1,6 @@
 """Experimental document QA; no clinical decision support."""
 import re
+from pathlib import Path
 from functools import lru_cache
 import numpy as np
 
@@ -7,8 +8,10 @@ import numpy as np
 def load_encoder(path):
     import torch
     from transformers import AutoTokenizer, AutoModel
-    tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
-    model = AutoModel.from_pretrained(path, local_files_only=True, trust_remote_code=False, use_safetensors=True).eval()
+    path = str(Path(path).expanduser().resolve(strict=True))
+    if not Path(path).is_dir(): raise ValueError('Local model directory required')
+    tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)  # nosec B615 - existing local directory only; no Hub download
+    model = AutoModel.from_pretrained(path, local_files_only=True, trust_remote_code=False, use_safetensors=True).eval()  # nosec B615 - existing local directory only; no Hub download
     def encode(texts):
         inputs = tok(texts, padding=True, truncation=True, max_length=256, return_tensors="pt")
         with torch.inference_mode():
@@ -20,8 +23,10 @@ def load_encoder(path):
 @lru_cache(maxsize=2)
 def load_generator(path):
     from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-    tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
-    model = AutoModelForSeq2SeqLM.from_pretrained(path, local_files_only=True, trust_remote_code=False, use_safetensors=True).eval()
+    path = str(Path(path).expanduser().resolve(strict=True))
+    if not Path(path).is_dir(): raise ValueError('Local model directory required')
+    tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)  # nosec B615 - existing local directory only; no Hub download
+    model = AutoModelForSeq2SeqLM.from_pretrained(path, local_files_only=True, trust_remote_code=False, use_safetensors=True).eval()  # nosec B615 - existing local directory only; no Hub download
     def generate(prompt):
         inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=512)
         return tok.decode(model.generate(**inputs, max_new_tokens=48, min_new_tokens=1, do_sample=False)[0], skip_special_tokens=True)
