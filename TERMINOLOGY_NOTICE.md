@@ -1,0 +1,3 @@
+This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
+
+WHO ICD-10 2019 reference: https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=J45 . No endorsement implied. Verify applicable WHO reuse terms before distribution. LOINC display names and any third-party notices must be checked against an official release before distribution; this notice alone does not establish compliance. No complete terminology dataset is included.
