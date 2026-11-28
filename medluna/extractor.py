@@ -37,9 +37,13 @@ def _lab_observations(text: str) -> list[dict]:
             if not re.search(label_pattern, line, re.IGNORECASE):
                 continue
             # Prefer a value on the same line; allow table-like label/value next line.
-            candidate = line
+            label_match = re.search(label_pattern, line, re.IGNORECASE)
+            # Search after the label so digits inside names such as HbA1c
+            # cannot be mistaken for the measured result.
+            remainder = line[label_match.end():] if label_match else line
+            candidate = remainder
             if not re.search(r"[-+]?\d+(?:[.,]\d+)?", candidate) and index + 1 < len(lines):
-                candidate = f"{line} | {lines[index + 1]}"
+                candidate = lines[index + 1]
             match = re.search(
                 r"(?P<value>[-+]?\d+(?:[.,]\d+)?)\s*(?P<unit>mg/dl|g/dl|g/l|mmol/l|%|10\^?3/?(?:µl|ul|cumm)|10\^?6/?(?:µl|ul))?",
                 candidate, re.IGNORECASE
@@ -49,7 +53,7 @@ def _lab_observations(text: str) -> list[dict]:
                 unit = match.group("unit") or default_unit
                 observations.append({
                     "field": field, "value": raw, "unit": unit,
-                    "source": candidate[:240], "line": index + 1,
+                    "source": line[:240] if remainder else candidate[:240], "line": index + 1,
                 })
                 break
     return observations
