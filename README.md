@@ -1,173 +1,131 @@
-# NALAORA-ECG
+# MEDLUNA AI
+## AI-Powered Medical Document Intelligence and Clinical Information Extraction
 
-**Neural Arrhythmia & Localization Analysis for Cardiac Health**
+MEDLUNA AI is an educational document-intelligence prototype that turns medical PDFs and scanned images into structured, reviewable information. It demonstrates document text extraction, document-type classification, clinical-field extraction, basic consistency checks, and concise summaries.
 
-An educational AI/ML prototype for ECG heartbeat classification. It compares engineered signal features with a one-dimensional Convolutional Neural Network (1D-CNN), evaluates class-sensitive performance, and exposes experimental Random Forest predictions through FastAPI.
+> **Safety and scope:** MEDLUNA AI is not a medical device, diagnostic system, clinical decision-support system, or substitute for a qualified healthcare professional. Extracted values and summaries may be incomplete or incorrect. Do not use this prototype for diagnosis, treatment, triage, insurance adjudication, or emergency decisions. Use synthetic or properly de-identified documents only.
 
-> **Research prototype only.** This project is not a medical device and is not clinically validated for diagnosis, triage, emergency use, or treatment decisions. Model outputs must not replace review by a qualified healthcare professional.
+## What it does
 
-## Features implemented
+1. Accepts PDF, PNG, and JPEG medical documents.
+2. Extracts embedded PDF text and attempts OCR for scanned pages/images.
+3. Classifies a document into a small set of categories using a TF-IDF + Logistic Regression baseline.
+4. Extracts selected fields such as dates, age, common laboratory values, blood pressure, and medication mentions.
+5. Runs transparent format/range heuristics and flags values for human review. These are not clinical interpretations.
+6. Produces a short extractive summary from the document text.
+7. Displays the original extracted text alongside the structured output so users can verify every result.
 
-- MIT-BIH download and local record-to-beat dataset builder.
-- AAMI-style five-group annotation mapping (N, S, V, F, Q).
-- Fixed-window beat segmentation and per-beat normalization.
-- Twelve statistical/morphology-oriented features.
-- Record-grouped Random Forest training and held-out evaluation.
-- Optional TensorFlow 1D-CNN training script.
-- FastAPI health and experimental prediction endpoints.
-- React + Vite dashboard for waveform input and class-score display.
-- Pytest checks and GitHub Actions workflow.
-- Dockerfile for containerizing the API.
+Supported starter categories: laboratory report, prescription, discharge summary, clinical note, and referral letter.
 
 ## Architecture
 
 ```text
-MIT-BIH records (360 Hz)
-       |
-       v
-Annotation mapping + beat segmentation
-       |
-       +--------------------------+
-       |                          |
-       v                          v
-Waveform normalization       Feature extraction
-       |                          |
-       v                          v
-     1D-CNN                  Random Forest
-       |                          |
-       +-------------+------------+
-                     |
-                     v
-          Held-out record evaluation
-                     |
-                     v
-             FastAPI inference
-                     |
-                     v
-             React dashboard
+PDF / scanned image
+        |
+        v
+Text extraction (PyMuPDF / optional Tesseract OCR)
+        |
+        v
+Text cleanup
+        |
+        +----------------------------+
+        |                            |
+        v                            v
+TF-IDF document classifier     Field extraction
+        |                            |
+        +-------------+--------------+
+                      |
+                      v
+             Heuristic validation
+                      |
+                      v
+             Extractive summary
+                      |
+                      v
+             Streamlit review UI
 ```
 
-## Repository layout
+## Quick start
+
+Python 3.10 or 3.11 is recommended.
+
+```bash
+git clone https://github.com/bharani707/MEDLUNA-AI.git
+cd MEDLUNA-AI
+python -m venv .venv
+```
+
+Windows PowerShell:
+```powershell
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+macOS/Linux:
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Open the local URL printed by Streamlit (normally http://localhost:8501).
+
+### OCR setup (optional)
+
+Text-based PDFs work without OCR. For scanned PDFs and images, install the Tesseract OCR engine separately and ensure its executable is available on your PATH. Then install the Python packages from requirements.txt; MEDLUNA AI will attempt OCR and show a warning if the engine is unavailable.
+
+## Extracted information
+
+The first implementation extracts a limited set of fields using transparent patterns:
+- document date, patient age, and patient identifier when explicitly present;
+- hemoglobin, glucose, HbA1c, total cholesterol, and blood pressure when recognizable;
+- medication-name mentions from a small starter vocabulary.
+
+This is not comprehensive clinical NLP. OCR errors, unusual layouts, handwritten content, units, and ambiguous values can cause missed or incorrect extraction. Always compare extracted values with the source document.
+
+## Project structure
 
 ```text
-backend/                 FastAPI application, schemas and inference
-docs/                    Synopsis and methodology
-ml/data/                 Dataset download and dataset builder
-ml/preprocessing.py      Annotation mapping and beat segmentation
-ml/features.py           Engineered feature extraction
-ml/train_rf.py           Random Forest training
-ml/train_cnn.py          Optional TensorFlow CNN training
-frontend/                React + Vite dashboard
-tests/                   Automated tests
-.github/workflows/       Continuous integration
+app.py
+medluna/
+  classifier.py
+  document_parser.py
+  extractor.py
+  summarizer.py
+  validator.py
+tests/
+  test_extractor.py
+docs/
+  METHODOLOGY.md
+requirements.txt
 ```
 
-## Setup
+## Evaluation plan
 
-### 1. Python environment and API
+The bundled classifier uses a small, hand-authored synthetic training corpus only to demonstrate the pipeline. It is not a benchmark and must not be presented as evidence of real-world accuracy. Before making performance claims, create a consented/de-identified and appropriately licensed evaluation set, define document-level train/test splits, manually annotate ground truth, and report per-class precision, recall, F1, extraction precision/recall, and OCR failure rates. Do not split pages from the same document across train and test.
 
-Python 3.11 is recommended.
+## Limitations and responsible use
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-### 2. Download and prepare MIT-BIH
-
-The raw database is downloaded locally and excluded from Git.
-
-```bash
-python -m ml.data.download --destination ml/data/raw/mitdb
-python -m ml.data.build_dataset --data-dir ml/data/raw/mitdb --output-dir ml/data/processed
-```
-
-You can pass an explicit list of record identifiers with `--records 100 101 103`. The builder uses lead 0 by default; inspect the record metadata and choose a consistent lead for your experiment.
-
-### 3. Train the Random Forest
-
-```bash
-python -m ml.train_rf --dataset ml/data/processed/mitbih_beats.npz
-```
-
-This creates `ml/saved_models/random_forest.joblib` and a metrics JSON file. The split is grouped by record, so beats from one record do not appear in both partitions.
-
-### 4. Optional 1D-CNN
-
-Install the optional TensorFlow dependency set first. TensorFlow may require a compatible Python/platform setup and is substantially larger to install.
-
-```bash
-pip install -r requirements-cnn.txt
-python -m ml.train_cnn --dataset ml/data/processed/mitbih_beats.npz --epochs 30
-```
-
-### 5. Start the API
-
-```bash
-uvicorn backend.main:app --reload
-```
-
-- Health: `http://localhost:8000/health`
-- Interactive API docs: `http://localhost:8000/docs`
-- Prediction: `POST /predict` with a JSON body containing exactly 187 finite numeric samples.
-
-The prediction endpoint returns HTTP 503 until the Random Forest artifact has been trained and saved.
-
-### 6. Start the frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-By default, the frontend calls `http://localhost:8000`. To use another API host, create `frontend/.env` with `VITE_API_URL=https://your-api-host` and restart Vite. Do not put secrets in frontend environment variables.
-
-## Dataset and scientific notes
-
-The initial benchmark is the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/). MIT-BIH recordings are sampled at 360 Hz. The builder extracts a 187-sample window (90 samples before and 97 after each annotation) at the original sampling rate; it does not resample the signal. This is a project-specific window, not a claim that 187 samples is the database's native beat format.
-
-The annotation grouping is explicitly implemented in `ml/preprocessing.py`. Verify it against the convention and task requirements you cite in your academic report. Dataset selection, record split, lead choice, and annotation mapping can change results.
-
-The Random Forest evaluation uses a group-aware holdout. For rigorous research, predefine a fixed record split and use grouped cross-validation for hyperparameter selection. The current CNN script uses a record-disjoint holdout but its validation subset is drawn from the training records; review and lock down a fixed experiment protocol before reporting final results.
-
-## API example
-
-```bash
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{"samples":[0.0, 0.01, ... exactly 187 numeric values ...]}'
-```
+- No real patient records are bundled with this repository.
+- Do not upload identifiable patient data to a public demo or public repository.
+- Do not treat heuristic flags or summaries as medical advice.
+- The starter medication vocabulary and field patterns are incomplete.
+- Handwriting recognition is not supported as a reliable capability.
+- No clinical validation, regulatory clearance, security audit, or production deployment is claimed.
 
 ## Development status
 
-- [x] Initial documentation and project structure
-- [x] MIT-BIH data download and beat builder
-- [x] Preprocessing and feature extraction
-- [x] Random Forest training/evaluation script
-- [x] Optional 1D-CNN training script
-- [x] FastAPI health and prediction endpoints
-- [x] React dashboard
-- [x] Basic automated tests and CI workflow
-- [ ] Execute tests and training in a local environment
-- [ ] Review annotation mapping and freeze record split
-- [ ] Add actual measured results and error analysis
-- [ ] Deploy API and frontend and verify live integration
-
-## Responsible use
-
-- No patient-facing diagnosis, triage, or treatment recommendations.
-- Do not claim clinical validation or real-time clinical readiness.
-- Do not fabricate performance metrics.
-- Never upload patient-identifiable data or secrets to this public repository.
-- Use only authorized datasets and follow PhysioNet's applicable terms.
+- [x] Initial Streamlit workflow and document upload
+- [x] PDF text extraction and optional OCR fallback
+- [x] Baseline document classification
+- [x] Starter clinical-field extraction
+- [x] Transparent heuristic review flags
+- [x] Extractive summary
+- [ ] Build and annotate a de-identified evaluation dataset
+- [ ] Measure classification and extraction performance
+- [ ] Add robust layout-aware extraction and multilingual OCR
+- [ ] Add authentication, access control, encryption, audit logs, and secure storage before any real-world deployment
 
 ## License
 
