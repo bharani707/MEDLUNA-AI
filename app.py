@@ -81,6 +81,20 @@ if uploaded:
         st.subheader("Other extracted fields")
         other = {k: v for k, v in fields.items() if k not in {"lab_observations", "medication_extractions"}}
         st.json(other)
+        evidence_rows = []
+        for field_name, item in fields.get("field_evidence", {}).items():
+            evidence_rows.append({
+                "field": field_name,
+                "value": item["value"],
+                "source evidence": item["source"],
+                "page": item.get("page_number"),
+                "page line": item.get("page_line"),
+                "global line": item.get("line"),
+                "review": item.get("review_status"),
+            })
+        if evidence_rows:
+            st.subheader("Evidence trace for extracted fields")
+            st.dataframe(pd.DataFrame(evidence_rows), use_container_width=True, hide_index=True)
         export_payload = {
             "document_name": uploaded.name,
             "document_type": category,
