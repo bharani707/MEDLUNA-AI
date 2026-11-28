@@ -26,7 +26,27 @@ def main():
     test=json.loads(Path("evaluation/stage12_cases.json").read_text())
     results=[]
     for repo,layout in [("dmis-lab/biobert-base-cased-v1.2",False),("emilyalsentzer/Bio_ClinicalBERT",False),("microsoft/layoutlmv3-base",True)]:
-        revision=HfApi().model_info(repo).sha
+        api=HfApi()
+        info=api.model_info(repo)
+        revision=info.sha
+        files=api.list_repo_files(repo,revision=revision)
+        if not any(n in files for n in ("model.safetensors","model.safetensors.index.json")):
+            # The Hub's SafeTensors conversion may be served via a pull-request ref.
+            # Discover an actual conversion PR rather than guessing its number.
+            from huggingface_hub import get_repo_discussions
+            candidates=[d for d in get_repo_discussions(repo) if d.is_pull_request and "safetensors" in d.title.lower()]
+            for d in candidates:
+                ref=f"refs/pr/{d.num}"
+                try:
+                    candidate=api.model_info(repo,revision=ref).sha
+                    names=api.list_repo_files(repo,revision=candidate)
+                except Exception:
+                    continue
+                if any(n in names for n in ("model.safetensors","model.safetensors.index.json")):
+                    revision=candidate
+                    break
+            else:
+                raise RuntimeError(f"No SafeTensors revision available for {repo}")
         start=time.perf_counter()
         tok=(LayoutLMv3TokenizerFast if layout else AutoTokenizer).from_pretrained(repo,revision=revision,trust_remote_code=False)
         model=(LayoutLMv3Model if layout else AutoModel).from_pretrained(repo,revision=revision,use_safetensors=True,trust_remote_code=False).eval()
