@@ -92,3 +92,38 @@ def test_lab_evidence_line_numbers_preserve_blank_lines():
     item = next(x for x in fields["lab_observations"] if x["field"] == "hba1c")
     assert item["line"] == 3
     assert item["value_line"] == 5
+
+def test_page_markers_are_preserved_in_lab_evidence():
+    fields = extract_fields("[Page 1]\nHeader\nHbA1c\n6.1 %\n[Page 2]\nGlucose: 96 mg/dL")
+    hba1c = next(x for x in fields["lab_observations"] if x["field"] == "hba1c")
+    glucose = next(x for x in fields["lab_observations"] if x["field"] == "fasting_glucose")
+    assert hba1c["page_number"] == 1
+    assert hba1c["page_line"] == 3
+    assert hba1c["value_page_line"] == 4
+    assert hba1c["evidence_type"] == "next_nonempty_line"
+    assert glucose["page_number"] == 2
+    assert glucose["evidence_type"] == "same_line"
+    assert hba1c["review_status"] == "needs_human_verification"
+
+
+def test_lab_extractor_does_not_take_next_lab_label_as_numeric_value():
+    fields = extract_fields("HbA1c\nGlucose: 99 mg/dL")
+    assert not any(x["field"] == "hba1c" for x in fields["lab_observations"])
+    glucose = next(x for x in fields["lab_observations"] if x["field"] == "fasting_glucose")
+    assert glucose["value"] == "99"
+
+
+def test_general_fields_have_source_evidence():
+    fields = extract_fields("[Page 3]\nAge: 42 years\nBP: 120/80\nReport Date: 12/04/2026")
+    assert fields["field_evidence"]["age_years"]["source"] == "Age: 42 years"
+    assert fields["field_evidence"]["age_years"]["page_number"] == 3
+    assert fields["field_evidence"]["blood_pressure"]["value"] == "120/80"
+    assert fields["field_evidence"]["document_date"]["review_status"] == "needs_human_verification"
+
+
+def test_medication_evidence_has_page_coordinates_and_review_status():
+    fields = extract_fields("[Page 2]\nMetformin 500 mg one tablet twice daily")
+    item = fields["medication_extractions"][0]
+    assert item["page_number"] == 2
+    assert item["page_line"] == 1
+    assert item["review_status"] == "needs_human_verification"
