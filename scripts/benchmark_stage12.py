@@ -3,7 +3,7 @@ import json
 from io import BytesIO
 from time import perf_counter
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from sklearn.metrics import classification_report, confusion_matrix
 from medluna.classifier import _keyword_classify, classify_document_with_metadata
 from medluna.document_parser import extract_document_text
@@ -37,12 +37,14 @@ def run():
         draw=ImageDraw.Draw(image)
         font=ImageFont.truetype("DejaVuSans.ttf",32)
         draw.text((30,30),x["text"],font=font,fill="black")
-        stream=BytesIO();image.save(stream,format="PNG")
-        start=perf_counter()
-        parsed=extract_document_text(stream.getvalue(),"synthetic.png")
-        elapsed=perf_counter()-start
-        actual=" ".join(" ".join(p.text for p in parsed.pages).split())
-        ocr.append({"id":x["id"],"cer":distance(reference,actual)/len(reference),"wer":distance(reference.split(),actual.split())/len(reference.split()),"seconds":elapsed,"readable":bool(actual)})
+        variants={"clean":image,"blur":image.filter(ImageFilter.GaussianBlur(2)),"rotated":image.rotate(3,fillcolor="white"),"low_resolution":image.resize((600,100))}
+        for variant,raster in variants.items():
+            stream=BytesIO();raster.save(stream,format="PNG")
+            start=perf_counter()
+            parsed=extract_document_text(stream.getvalue(),"synthetic.png")
+            elapsed=perf_counter()-start
+            actual=" ".join(" ".join(p.text for p in parsed.pages).split())
+            ocr.append({"id":x["id"],"variant":variant,"cer":distance(reference,actual)/len(reference),"wer":distance(reference.split(),actual.split())/len(reference.split()),"seconds":elapsed,"readable":bool(actual)})
     report["ocr"]=ocr
     print(json.dumps(report,indent=2))
     Path("/tmp/medluna-stage12.json").write_text(json.dumps(report,indent=2))
