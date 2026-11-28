@@ -32,6 +32,8 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
     managed=bool(database_url or os.getenv("MEDLUNA_DATABASE_URL"))
     def prepare():
         if not managed: repo.initialize()
+    metrics_lock=Lock()
+    metrics={}
     attempts={}
     lock=Lock()
     def throttle(request):
@@ -71,6 +73,7 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
         request.state.role="admin"
     @app.middleware("http")
     async def security_headers(request,call_next):
+        started=time.perf_counter()
         length=request.headers.get("content-length")
         if length and (not length.isdecimal() or int(length)>MAX_BYTES+65536):
             response=JSONResponse({"detail":"Request too large"},status_code=413)
@@ -80,7 +83,19 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
         response.headers["Cache-Control"]="no-store"
         response.headers["Referrer-Policy"]="no-referrer"
         response.headers["X-Frame-Options"]="DENY"
+        with metrics_lock:
+            status=str(response.status_code)
+            count,total=metrics.get(status,(0,0.0))
+            metrics[status]=(count+1,total+time.perf_counter()-started)
         return response
+    @app.get("/metrics",dependencies=[Depends(authorize)])
+    def metrics_endpoint():
+        from fastapi.responses import PlainTextResponse
+        with metrics_lock:
+            lines=["# TYPE medluna_http_requests_total counter","# TYPE medluna_http_request_duration_seconds_sum counter"]
+            for status,(count,total) in sorted(metrics.items()):
+                lines.extend([f'medluna_http_requests_total{{status="{status}"}} {count}',f'medluna_http_request_duration_seconds_sum{{status="{status}"}} {total}'])
+        return PlainTextResponse("\n".join(lines)+"\n")
     @app.post("/v1/auth/register")
     def register(request:Request,username:str=Form(...),password:str=Form(...)):
         throttle(request)
