@@ -7,7 +7,7 @@ MEDLUNA AI demonstrates medical-document intelligence: converting PDF and scanne
 1. **Input validation:** accept PDF, PNG, JPG, JPEG; enforce a configurable upload-size limit.
 2. **Document parsing:** use PyMuPDF for embedded PDF text. Pages without text are rendered and passed to Tesseract OCR when installed. Image files use the same OCR path.
 3. **Document routing:** transparent keyword scoring proposes one of five document categories. The score is a heuristic match score, not a calibrated probability.
-4. **Entity and field extraction:** conservative patterns identify selected laboratory observations, age, document date, blood pressure, medication mentions, and patient-identifier presence. Lab observations retain evidence snippets and line references, including a value placed on the immediately following non-empty line. A small fixed medication vocabulary extracts visible strength, dose, frequency, route, and duration when present on the same line; absent attributes remain null.
+4. **Entity and field extraction:** conservative patterns identify selected laboratory observations, age, document date, blood pressure, medication mentions, and patient-identifier presence. Lab observations retain source snippets, global line numbers, page-local coordinates when parser page markers are present, evidence type (same line or next non-empty line), and a human-review status. General extracted fields (age, date, blood pressure, and identifier presence) also retain source evidence. Medication rows retain page coordinates and a human-review status. The parser avoids consuming an immediately following laboratory label as the previous field's numeric value. A small fixed medication vocabulary extracts visible strength, dose, frequency, route, and duration when present on the same line; absent attributes remain null.
 5. **Section extraction:** identify common headings such as history, diagnosis, investigations, treatment, and follow-up.
 6. **Quality checks:** flag parse failures and basic formatting issues. No disease classification or clinical reference-range interpretation is performed.
 7. **Overview:** select relevant source sentences; no generative clinical interpretation is produced.
@@ -32,6 +32,8 @@ A separate optional training script uses TF-IDF word/bi-gram features and logist
 - [x] Structured medication extraction and regression tests
 - [x] Best-effort digital PDF table extraction (scanned-table reconstruction remains open)
 - [x] Limited evidence-linked medication attribute extraction baseline
+- [x] Page-aware evidence coordinates and source traces for supported fields
+- [x] Explicit human-review status attached to extracted evidence
 - [ ] Broader medication NER with a validated vocabulary and annotated evaluation
 - [x] Annotation schema, local dataset validator, and group-aware ML training pipeline
 - [ ] Approved annotated evaluation dataset and reproducible benchmark
