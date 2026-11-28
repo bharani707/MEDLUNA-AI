@@ -1,0 +1,11 @@
+services:
+  api:
+    image: medluna-ai-models
+    build:
+      context: .
+      dockerfile: Dockerfile.models
+    environment:
+      MEDLUNA_ENCODER_PATH: /models/embedding
+      MEDLUNA_GENERATOR_PATH: /models/generator
+    volumes:
+      - ./models:/models:ro
