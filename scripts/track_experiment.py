@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import mlflow
 def main():
-    mlflow.set_tracking_uri(Path("mlruns").resolve().as_uri())
+    mlflow.set_tracking_uri("sqlite:///mlflow-registry.sqlite3")
     mlflow.set_experiment("medluna-synthetic-evaluation")
     with mlflow.start_run():
         mlflow.log_param("scope","synthetic academic evaluation")
