@@ -92,10 +92,20 @@ medluna/
   extractor.py
   summarizer.py
   validator.py
+scripts/
+  evaluate_baseline.py
+  validate_dataset.py
+  train_classifier.py
+data/
+  annotation_schema.json
 docs/
   METHODOLOGY.md
+  DATASET_ANNOTATION_GUIDE.md
+evaluation/
+  synthetic_cases.json
 tests/
   test_extractor.py
+  test_dataset_pipeline.py
 requirements.txt
 ```
 
