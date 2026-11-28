@@ -11,3 +11,6 @@ Tests use injected specialist functions to check routing and failures. Real docu
 
 ## Extended orchestration
 OCR TimeoutError is retried once (maximum two attempts). Optional planner chooses only lexical or semantic retrieval; invalid outputs and planner exceptions retain the default. This is bounded model-assisted routing, not general autonomous planning. No hard timeout or process isolation is provided. Real synthetic PDF tests and three-case timing benchmark run in standard CI. Results pending verification.
+
+## Verified benchmark
+Run 46151784609: 60 tests passed in 1.70 seconds. Three synthetic digital PDFs completed with evidence_found and seven trace entries each: lab 0.0135 s, prescription 0.0043 s, discharge 0.0038 s; mean 0.0072 s. Lexical retrieval only; excludes model loading and scanned OCR. Not extraction accuracy or clinical validation. Pretrained planner smoke workflow added in 724457d; verification pending.
