@@ -34,3 +34,9 @@ evaluation/private/
 data/raw/
 *.dcm
 *.dicom
+
+# Local annotated datasets and experimental model artifacts
+data/annotated/
+data/processed/
+models/
+reports/document_classifier_metrics.json
