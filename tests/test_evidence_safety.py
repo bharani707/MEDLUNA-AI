@@ -12,3 +12,9 @@ def test_identifier_evidence_redacted():
     result = extract_fields("Patient ID: ABC123")
     assert result["patient_identifier_detected"]
     assert "ABC123" not in str(result)
+
+
+def test_multiple_medications_same_line():
+    rows = extract_fields("metformin 500 mg BD; amlodipine 5 mg OD")["medication_extractions"]
+    assert [(r["name"], r["strength"], r["frequency"]) for r in rows] == [
+        ("metformin", "500 mg", "BD"), ("amlodipine", "5 mg", "OD")]
