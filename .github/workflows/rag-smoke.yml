@@ -1,0 +1,34 @@
+name: RAG pretrained smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'medluna/rag.py'
+      - 'scripts/download_rag.py'
+      - '.github/workflows/rag-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers>=4.48,<5' safetensors sentencepiece numpy
+      - run: python scripts/download_rag.py
+      - run: |
+          python - <<'PY'
+          from medluna.rag import answer, load_encoder, load_generator
+          e=load_encoder("models/embedding")
+          g=load_generator("models/generator")
+          assert e(["synthetic text"]).shape == (1,384)
+          assert g("Copy the word blue.").strip()
+          r=answer("[Page 2]\nHemoglobin result: 12 g/dL.","What is the hemoglobin result?",approved=True,encoder=e,generator=g)
+          assert r["sources"] and r["sources"][0]["page"]==2, r
+          assert r["answer"] is None or r["answer"] in r["sources"][0]["text"]
+          print(r)
+          PY
