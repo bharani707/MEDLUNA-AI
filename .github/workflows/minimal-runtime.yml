@@ -1,0 +1,33 @@
+name: Minimal runtime candidate
+on:
+  push:
+    paths:
+      - Dockerfile.minimal
+      - .github/workflows/minimal-runtime.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MEDLUNA_API_KEY: synthetic-ci-only-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx pymupdf
+      - run: docker build --pull -f Dockerfile.minimal -t medluna-minimal .
+      - run: docker run -d --name candidate -p 127.0.0.1:8000:8000 -e MEDLUNA_API_KEY medluna-minimal
+      - run: python -m scripts.deployment_smoke
+      - if: always()
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-minimal
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - if: always()
+        run: docker logs candidate || true
