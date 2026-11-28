@@ -76,8 +76,10 @@ elif page=="Document history":
     st.caption("Original documents and extraction results are not retrievable from metadata history.")
 else:
     st.title("Analyze document")
+    upload=st.file_uploader("Approved document",type=["pdf","png","jpg","jpeg"],key="upload_"+str(st.session_state.upload_epoch))
+    if upload is not None:
+        st.caption("Ready to analyze: "+upload.name)
     with st.form("intake"):
-        upload=st.file_uploader("Approved document",type=["pdf","png","jpg","jpeg"],key="upload_"+str(st.session_state.upload_epoch))
         approved=st.checkbox("I confirm this is synthetic or approved de-identified data.")
         question=st.text_input("Optional evidence question",max_chars=500)
         c1,c2=st.columns(2)
@@ -88,6 +90,7 @@ else:
         old=st.session_state.result
         st.session_state.result=None
         st.session_state.preview=None
+        st.session_state.previous=None
         if not approved or upload is None:
             st.error("Select a document and confirm approval.")
         elif not 0<upload.size<=20*1024*1024:
@@ -157,7 +160,7 @@ else:
                                 st.image(im.copy(),caption="Original image")
                 except Exception:
                     st.warning("Preview unavailable.")
-            st.text_area("Redacted source text",result.get("source_text",""),height=300,disabled=True)
+            st.text_area("Redacted source text",result.get("source_text",""),height=300,disabled=True,key="source_"+str(payload["id"]))
             st.json(result.get("sections",{}))
             st.caption("Digital PDF tables only; cells are redacted heuristically.")
             for table in result.get("pdf_tables",[]):
@@ -169,4 +172,4 @@ else:
                 st.json(compare_labs(st.session_state.previous["result"]["fields"],fields))
             else:
                 st.info("Analyze a second document in this session to compare with the previous result.")
-        st.download_button("Export unverified JSON",json.dumps(payload,indent=2),file_name="medluna-review.json",mime="application/json")
+        st.download_button("Export unverified JSON",json.dumps(payload,indent=2),file_name="medluna-review.json",mime="application/json",on_click="ignore")
