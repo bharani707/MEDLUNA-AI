@@ -11,7 +11,7 @@ MEDLUNA AI is an academic AI/ML prototype that converts medical PDFs and scanned
 - Extract embedded PDF text with PyMuPDF.
 - Attempt OCR on scanned PDF pages and images with Tesseract.
 - Route documents into laboratory report, prescription, discharge summary, clinical note, or referral letter using transparent keyword scoring.
-- Extract selected laboratory observations (hemoglobin, glucose, HbA1c, lipid values, creatinine, urea, blood counts) with source-line evidence.
+- Extract selected laboratory observations (hemoglobin, glucose, HbA1c, lipid values, creatinine, urea, blood counts) with source-line evidence, including adjacent-line value layouts.\n- Extract a limited set of medication mentions and visible attributes (strength, dose, frequency, route, duration) with the original source line.
 - Detect selected metadata, medication mentions, blood pressure, and common document sections.
 - Display extraction diagnostics and basic data-quality flags.
 - Download structured extraction output as JSON.
@@ -108,9 +108,9 @@ GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
 - No real patient dataset is included.
 - Keyword routing is a transparent baseline, not a trained or validated classifier.
-- OCR can fail on poor scans, handwriting, complex tables, and multilingual documents.
+- OCR can fail on poor scans, handwriting, complex tables, and multilingual documents.\n- PDF table detection is best-effort for digitally encoded tables; scanned-image table reconstruction is not supported.
 - Extraction patterns may miss fields or attach incorrect values; always verify source snippets.
-- The medication vocabulary is incomplete.
+- Medication extraction uses a small fixed vocabulary and line-oriented patterns; it will miss many medicines and complex or multi-line prescriptions. Extracted attributes are not interpreted as instructions.
 - Section detection relies on recognizable headings.
 - No clinical accuracy, security audit, regulatory clearance, or production readiness is claimed.
 
