@@ -33,7 +33,8 @@ A separate optional training script uses TF-IDF word/bi-gram features and logist
 - [x] Best-effort digital PDF table extraction (scanned-table reconstruction remains open)
 - [x] Limited evidence-linked medication attribute extraction baseline
 - [ ] Broader medication NER with a validated vocabulary and annotated evaluation
-- [x] Annotation schema, local dataset validator, and group-aware ML training pipeline\n- [ ] Approved annotated evaluation dataset and reproducible benchmark
+- [x] Annotation schema, local dataset validator, and group-aware ML training pipeline
+- [ ] Approved annotated evaluation dataset and reproducible benchmark
 - [ ] Optional transformer-based document understanding
 - [ ] Authentication, encryption, access control, audit trails, retention/deletion controls before real-data deployment
 
