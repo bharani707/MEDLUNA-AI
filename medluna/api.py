@@ -19,6 +19,9 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
     path=db_path or os.getenv("MEDLUNA_DB","medluna-local.sqlite3")
     repo=Repository(database_url or os.getenv("MEDLUNA_DATABASE_URL") or URL.create("sqlite",database=path))
     slots=BoundedSemaphore(2)
+    managed=bool(database_url or os.getenv("MEDLUNA_DATABASE_URL"))
+    def prepare():
+        if not managed: repo.initialize()
     def authorize(key=Depends(key_header)):
         expected=api_key or os.getenv("MEDLUNA_API_KEY")
         if not expected:
@@ -46,22 +49,22 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
         if result["status"]!="needs_human_review":
             raise HTTPException(422,"Document processing failed")
         ident=str(uuid.uuid4())
-        repo.initialize()
+        prepare()
         repo.add(id=ident,created_at=datetime.now(timezone.utc).isoformat(),status=result["status"],size_bytes=len(data))
         return {"id":ident,"result":result}
     @app.get("/v1/documents",dependencies=[Depends(authorize)])
     def list_documents(limit:int=Query(100,ge=1,le=100),offset:int=Query(0,ge=0,le=10000),status:str|None=Query(None,max_length=40)):
-        repo.initialize()
+        prepare()
         return repo.list(limit,offset,status)
     @app.get("/v1/documents/{ident}",dependencies=[Depends(authorize)])
     def get_document(ident:str):
-        repo.initialize()
+        prepare()
         row=repo.get(ident)
         if row is None: raise HTTPException(404,"Not found")
         return row
     @app.delete("/v1/documents/{ident}",dependencies=[Depends(authorize)])
     def delete_document(ident:str):
-        repo.initialize()
+        prepare()
         count=repo.delete(ident)
         if not count: raise HTTPException(404,"Not found")
         return {"deleted":True}
