@@ -58,3 +58,10 @@ def test_training_refuses_dataset_with_insufficient_groups(tmp_path):
     records = [r for r in records if r["label"] != "prescription" or r["group_id"] == "prescription-group-0"]
     with pytest.raises(ValueError, match="Dataset validation failed"):
         train_model(records, tmp_path / "not-created.joblib")
+
+
+def test_dataset_validator_handles_unhashable_label_without_crashing():
+    records = make_records()
+    records[0]["label"] = ["laboratory_report"]
+    errors = validate_records(records)
+    assert any("unsupported label" in error for error in errors)
