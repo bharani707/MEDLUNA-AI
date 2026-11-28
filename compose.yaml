@@ -13,7 +13,9 @@ services:
       timeout: 3s
       retries: 20
   migrate:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.minimal
     environment:
       MEDLUNA_DATABASE_URL: ${MEDLUNA_DATABASE_URL:?required}
     command: ["alembic","upgrade","head"]
@@ -23,7 +25,9 @@ services:
       db:
         condition: service_healthy
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.minimal
     environment:
       MEDLUNA_DATABASE_URL: ${MEDLUNA_DATABASE_URL:?required}
       MEDLUNA_API_KEY: ${MEDLUNA_API_KEY:?required}
