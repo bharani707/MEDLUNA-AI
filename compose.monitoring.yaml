@@ -15,4 +15,6 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/datasource.yml:/etc/grafana/provisioning/datasources/medluna.yml:ro
+      - ./monitoring/dashboard-provider.yml:/etc/grafana/provisioning/dashboards/medluna.yml:ro
+      - ./monitoring/dashboard.json:/var/lib/grafana/dashboards/medluna.json:ro
     ports: ["127.0.0.1:3000:3000"]
