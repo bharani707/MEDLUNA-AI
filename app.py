@@ -70,8 +70,14 @@ if uploaded:
             st.dataframe(pd.DataFrame(observations), use_container_width=True, hide_index=True)
         else:
             st.info("No supported laboratory values were detected.")
+        st.subheader("Medication details (limited vocabulary)")
+        medication_rows = fields["medication_extractions"]
+        if medication_rows:
+            st.dataframe(pd.DataFrame(medication_rows), use_container_width=True, hide_index=True)
+        else:
+            st.info("No medicines from the prototype's limited vocabulary were detected. This is not proof that the document contains no medication.")
         st.subheader("Other extracted fields")
-        other = {k: v for k, v in fields.items() if k != "lab_observations"}
+        other = {k: v for k, v in fields.items() if k not in {"lab_observations", "medication_extractions"}}
         st.json(other)
         export_payload = {
             "document_name": uploaded.name,
