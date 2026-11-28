@@ -6,7 +6,7 @@ from medluna.extractor import extract_fields
 # Limited illustrative mappings, requiring specimen/method confirmation.
 LOINC = {"hemoglobin":("718-7","g/dL"),"creatinine":("2160-0","mg/dL"),
          "total_cholesterol":("2093-3","mg/dL"), "hba1c":("4548-4","%"), "hdl_cholesterol":("2085-9","mg/dL"), "triglycerides":("2571-8","mg/dL")}
-ICD10 = {"essential hypertension":"I10","type 2 diabetes mellitus without complications":"E11.9"}
+ICD10 = {"essential hypertension":"I10","type 2 diabetes mellitus without complications":"E11.9","asthma, unspecified":"J45.9","nonallergic asthma":"J45.1","emphysema, unspecified":"J43.9"}
 
 def coding_candidates(text):
     """Only explicit diagnosis lines; no inference from labs or medication."""
