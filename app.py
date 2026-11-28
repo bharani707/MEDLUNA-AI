@@ -3,7 +3,7 @@ import os
 import pandas as pd
 import streamlit as st
 
-from medluna.document_parser import extract_document_text
+from medluna.document_parser import extract_document_text, extract_pdf_tables
 from medluna.classifier import classify_document
 from medluna.extractor import extract_fields, extract_sections
 from medluna.validator import review_fields
@@ -34,6 +34,8 @@ if uploaded:
             st.write(f"- {warning}")
         st.stop()
 
+    pdf_tables, table_warnings = extract_pdf_tables(uploaded.getvalue()) if uploaded.name.lower().endswith('.pdf') else ([], [])
+    result.warnings.extend(table_warnings)
     category, heuristic_score = classify_document(result.text)
     fields = extract_fields(result.text)
     sections = extract_sections(result.text)
@@ -47,7 +49,7 @@ if uploaded:
     m4.metric("Lab values found", len(fields["lab_observations"]))
     st.caption(f"Document-type heuristic match score: {heuristic_score:.0%} — not a calibrated model confidence or accuracy measure.")
 
-    tab_overview, tab_fields, tab_sections, tab_source = st.tabs(["Overview", "Extracted data", "Document sections", "Source text"])
+    tab_overview, tab_fields, tab_tables, tab_sections, tab_source = st.tabs(["Overview", "Extracted data", "PDF tables", "Document sections", "Source text"])
     with tab_overview:
         st.subheader("Document overview")
         st.write(summary or "No concise overview could be generated.")
@@ -77,10 +79,22 @@ if uploaded:
             "document_type_heuristic_score": heuristic_score,
             "fields": fields,
             "sections": sections,
+            "pdf_tables": pdf_tables,
             "review_flags": flags,
             "safety_note": "Unverified research extraction; not for clinical decisions."
         }
         st.download_button("Download structured JSON", json.dumps(export_payload, indent=2, ensure_ascii=False), file_name="medluna_extraction.json", mime="application/json")
+
+    with tab_tables:
+        st.caption("Best-effort digital PDF table detection. Scanned-image table reconstruction is not supported yet.")
+        if pdf_tables:
+            for item in pdf_tables:
+                st.markdown(f"**Page {item['page']} · Table {item['table']}**")
+                width = max((len(row) for row in item["rows"]), default=0)
+                normalized = [row + [""] * (width - len(row)) for row in item["rows"]]
+                st.dataframe(pd.DataFrame(normalized), use_container_width=True, hide_index=True)
+        else:
+            st.info("No digital PDF tables were detected.")
 
     with tab_sections:
         if sections:
