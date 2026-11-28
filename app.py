@@ -1,58 +1,99 @@
+import json
+import os
+import pandas as pd
 import streamlit as st
+
 from medluna.document_parser import extract_document_text
 from medluna.classifier import classify_document
-from medluna.extractor import extract_fields
+from medluna.extractor import extract_fields, extract_sections
 from medluna.validator import review_fields
 from medluna.summarizer import summarize_text
 
 st.set_page_config(page_title="MEDLUNA AI", page_icon="🩺", layout="wide")
-st.title("🩺 MEDLUNA AI")
-st.caption("AI-powered medical document intelligence · Educational prototype")
+st.title("MEDLUNA AI")
+st.caption("Medical document intelligence · Human-review-first research prototype")
+st.warning(
+    "Educational prototype only — not a medical device or clinical decision-support system. "
+    "Do not use for diagnosis, treatment, triage, or emergency decisions. "
+    "Use synthetic or properly de-identified documents only."
+)
 
-st.warning("Research/education only. Not for diagnosis, treatment, triage, or clinical decisions. Use synthetic or de-identified files only.")
+MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
+uploaded = st.file_uploader("Upload a medical document", type=["pdf", "png", "jpg", "jpeg"], help=f"Maximum file size: {MAX_MB} MB")
+st.caption("Supported: text-based PDFs, scanned PDFs (with local Tesseract), PNG and JPEG images.")
 
-uploaded = st.file_uploader("Upload a medical document", type=["pdf", "png", "jpg", "jpeg"])
 if uploaded:
-    with st.spinner("Reading document..."):
-        result = extract_document_text(uploaded.getvalue(), uploaded.name)
+    if uploaded.size > MAX_MB * 1024 * 1024:
+        st.error(f"File exceeds the {MAX_MB} MB upload limit.")
+        st.stop()
+    with st.spinner("Extracting document text..."):
+        result = extract_document_text(uploaded.getvalue(), uploaded.name, os.getenv("OCR_LANGUAGE", "eng"))
     if not result.text.strip():
-        st.error("No readable text was found. For scanned files, check that Tesseract OCR is installed.")
-        if result.warnings:
-            for warning in result.warnings:
-                st.caption(warning)
+        st.error("No readable text was extracted.")
+        for warning in result.warnings:
+            st.write(f"- {warning}")
         st.stop()
 
-    doc_type, confidence = classify_document(result.text)
+    category, heuristic_score = classify_document(result.text)
     fields = extract_fields(result.text)
+    sections = extract_sections(result.text)
     flags = review_fields(fields)
     summary = summarize_text(result.text)
 
-    a, b, c = st.columns(3)
-    a.metric("Document category", doc_type.replace("_", " ").title())
-    b.metric("Classifier confidence", f"{confidence:.0%}")
-    c.metric("Extracted fields", str(sum(v is not None for v in fields.values())))
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Pages processed", result.page_count)
+    m2.metric("OCR pages", result.ocr_pages)
+    m3.metric("Document type", category.replace("_", " ").title())
+    m4.metric("Lab values found", len(fields["lab_observations"]))
+    st.caption(f"Document-type heuristic match score: {heuristic_score:.0%} — not a calibrated model confidence or accuracy measure.")
 
-    st.subheader("AI-generated document overview")
-    st.write(summary or "No summary could be generated from the extracted text.")
-    st.caption("This is an extractive overview of document text, not a clinical interpretation.")
-
-    st.subheader("Structured information")
-    rows = [{"Field": key.replace("_", " ").title(), "Extracted value": str(value) if value is not None else "Not found"} for key, value in fields.items()]
-    st.dataframe(rows, use_container_width=True, hide_index=True)
-
-    st.subheader("Review flags")
-    if flags:
-        for flag in flags:
-            st.warning(flag)
-    else:
-        st.success("No basic format/range flags were triggered. This does not establish that the values are medically normal or correct.")
-
-    with st.expander("View extracted source text"):
-        st.text(result.text)
-    if result.warnings:
-        with st.expander("Extraction notes"):
+    tab_overview, tab_fields, tab_sections, tab_source = st.tabs(["Overview", "Extracted data", "Document sections", "Source text"])
+    with tab_overview:
+        st.subheader("Document overview")
+        st.write(summary or "No concise overview could be generated.")
+        st.caption("Extractive text selection only; it does not infer diagnoses or generate medical advice.")
+        if flags:
+            st.subheader("Data-quality review")
+            for flag in flags:
+                st.warning(flag)
+        if result.warnings:
+            st.subheader("Extraction diagnostics")
             for warning in result.warnings:
-                st.write(f"- {warning}")
+                st.info(warning)
+
+    with tab_fields:
+        st.subheader("Laboratory observations")
+        observations = fields["lab_observations"]
+        if observations:
+            st.dataframe(pd.DataFrame(observations), use_container_width=True, hide_index=True)
+        else:
+            st.info("No supported laboratory values were detected.")
+        st.subheader("Other extracted fields")
+        other = {k: v for k, v in fields.items() if k != "lab_observations"}
+        st.json(other)
+        export_payload = {
+            "document_name": uploaded.name,
+            "document_type": category,
+            "document_type_heuristic_score": heuristic_score,
+            "fields": fields,
+            "sections": sections,
+            "review_flags": flags,
+            "safety_note": "Unverified research extraction; not for clinical decisions."
+        }
+        st.download_button("Download structured JSON", json.dumps(export_payload, indent=2, ensure_ascii=False), file_name="medluna_extraction.json", mime="application/json")
+
+    with tab_sections:
+        if sections:
+            for name, content in sections.items():
+                with st.expander(name.replace("_", " ").title(), expanded=True):
+                    st.write(content)
+        else:
+            st.info("No supported section headings were detected. View source text to review the document.")
+
+    with tab_source:
+        st.text_area("Extracted text (verify against the original document)", result.text, height=420)
+        st.caption("Page markers are retained where text was extracted.")
 else:
-    st.info("Upload a PDF or image to begin. The prototype will extract text, classify the document, identify selected fields, and show review flags.")
-    st.markdown("**Starter document types:** lab reports · prescriptions · discharge summaries · clinical notes · referral letters")
+    st.info("Upload a document to start. MEDLUNA AI will extract text, identify a likely document category, find selected fields, and present evidence for human verification.")
+    st.markdown("**Initial supported categories:** laboratory report · prescription · discharge summary · clinical note · referral letter")
+    st.markdown("**Privacy:** files are processed in the active app session and are not intentionally written to disk by this prototype. Avoid uploading identifiable records to public or shared deployments.")
