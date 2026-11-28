@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/benchmark_rag.py'
       - 'medluna/rag.py'
       - 'scripts/download_rag.py'
       - '.github/workflows/rag-smoke.yml'
