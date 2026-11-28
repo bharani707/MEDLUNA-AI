@@ -139,7 +139,7 @@ else:
                     if kind=="pdf":
                         with pymupdf.open(stream=raw,filetype="pdf") as doc:
                             choices=evidence_rows(fields)
-                            selection=st.selectbox("Highlight evidence",range(len(choices)+1),format_func=lambda i: "No highlight" if i==0 else "Page "+str(choices[i-1]["page_number"])+": "+choices[i-1]["source"])
+                            selection=st.radio("Highlight evidence",range(len(choices)+1),key="evidence_"+str(payload["id"]),format_func=lambda i: "No highlight" if i==0 else "Page "+str(choices[i-1]["page_number"])+": "+choices[i-1]["source"])
                             chosen=choices[selection-1] if selection else None
                             n=st.number_input("Preview page",min_value=1,max_value=len(doc),value=min(len(doc),max(1,int(chosen["page_number"]))) if chosen else 1,key="preview_page_"+str(payload["id"])+"_"+str(selection))
                             page=doc[int(n)-1]
