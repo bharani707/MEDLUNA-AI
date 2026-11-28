@@ -77,3 +77,30 @@ def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng")
     if not combined.strip():
         warnings.append("No readable text was extracted. The file may be scanned, handwritten, blurred, or unsupported.")
     return ExtractionResult(combined, pages, warnings)
+
+
+def extract_pdf_tables(data: bytes) -> tuple[list[dict], list[str]]:
+    """Best-effort extraction of digitally encoded PDF tables.
+
+    Scanned-image table reconstruction is outside this prototype's current scope.
+    """
+    tables: list[dict] = []
+    warnings: list[str] = []
+    try:
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            for page_number, page in enumerate(doc, start=1):
+                if not hasattr(page, "find_tables"):
+                    warnings.append("Installed PyMuPDF does not support digital table detection.")
+                    break
+                try:
+                    finder = page.find_tables()
+                    for table_number, table in enumerate(finder.tables, start=1):
+                        rows = table.extract()
+                        cleaned = [[(cell or "").strip() for cell in row] for row in rows if row]
+                        if cleaned:
+                            tables.append({"page": page_number, "table": table_number, "rows": cleaned})
+                except Exception as exc:
+                    warnings.append(f"Page {page_number}: table detection failed ({type(exc).__name__}).")
+    except Exception as exc:
+        warnings.append(f"Could not inspect PDF tables ({type(exc).__name__}).")
+    return tables, warnings
