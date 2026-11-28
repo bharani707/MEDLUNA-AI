@@ -1,0 +1,27 @@
+name: Frontend browser integration
+on:
+  push:
+    paths: ['app.py','medluna/**','tests/browser_smoke.py','.github/workflows/frontend-browser.yml','.streamlit/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MEDLUNA_API_KEY: synthetic-ci-only-key
+      MEDLUNA_DB: /tmp/medluna-browser.sqlite3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          python -m uvicorn medluna.api:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          streamlit run app.py --server.headless true > /tmp/ui.log 2>&1 &
+          python tests/browser_smoke.py
+      - if: always()
+        run: cat /tmp/api.log /tmp/ui.log
