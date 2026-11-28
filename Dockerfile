@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+ARG PYTHON_BASE=python:3.11-slim-trixie
+FROM ${PYTHON_BASE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends tesseract-ocr fonts-dejavu-core libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
