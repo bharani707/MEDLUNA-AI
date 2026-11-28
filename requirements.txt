@@ -7,6 +7,5 @@ scipy
 scikit-learn
 wfdb
 joblib
-tensorflow
 pytest
 httpx
