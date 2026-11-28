@@ -21,7 +21,7 @@ class Orchestrator:
                  extractor=extract_fields, validator=review_fields):
         self._tools={"intake":intake,"ocr":parser,"classification":classifier,
                      "extraction":extractor,"validation":validator}
-    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None,planner=None):
+    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None,planner=None,interoperability=False,claims=False):
         trace=[]
         output={"status":"needs_human_review","review_required":True,"trace":trace,
                 "notice":"Academic prototype; not for patient care."}
@@ -60,6 +60,14 @@ class Orchestrator:
                     trace.append({"agent":"retrieval","status":output["qa"]["status"]})
                 except Exception as exc:
                     trace.append({"agent":"retrieval","status":"failed","error_type":type(exc).__name__})
+            if interoperability:
+                from medluna.interoperability import interoperability_report
+                output["interoperability"]=interoperability_report(parsed.text,approved=True)
+                trace.append({"agent":"interoperability","status":"completed"})
+            if claims:
+                from medluna.rcm import document_claim
+                output["claims"]=document_claim(parsed.text,approved=True)
+                trace.append({"agent":"claims","status":"completed"})
             trace.append({"agent":"review","status":"human_review_required"})
             return output
         except Exception:
