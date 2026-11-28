@@ -27,3 +27,18 @@ def evidence_answer(text: str, question: str) -> dict:
     return {"status": "evidence_found" if evidence else "insufficient_evidence",
             "evidence": evidence, "generated_answer": None,
             "review_required": True}
+
+def document_question(data: bytes, filename: str, question: str, *, approved=False,
+                      encoder=None, generator=None) -> dict:
+    """Process one approved document; never send document content to a remote model."""
+    from medluna.rag import answer
+    if not approved:
+        return {"status":"approval_required","answer":None,"sources":[],"review_required":True}
+    if len(data)>20*1024*1024:
+        raise ValueError("Document exceeds 20 MiB limit.")
+    parsed = extract_document_text(data, filename)
+    if not parsed.text.strip():
+        return {"status":"extraction_failed","answer":None,"sources":[],"review_required":True}
+    if encoder is None:
+        return evidence_answer(parsed.text, question)
+    return answer(parsed.text, question, approved=True, encoder=encoder, generator=generator)
