@@ -11,10 +11,13 @@ MEDLUNA AI is an academic AI/ML prototype that converts medical PDFs and scanned
 - Extract embedded PDF text with PyMuPDF.
 - Attempt OCR on scanned PDF pages and images with Tesseract.
 - Route documents into laboratory report, prescription, discharge summary, clinical note, or referral letter using transparent keyword scoring.
-- Extract selected laboratory observations (hemoglobin, glucose, HbA1c, lipid values, creatinine, urea, blood counts) with source-line evidence, including adjacent-line value layouts.\n- Extract a limited set of medication mentions and visible attributes (strength, dose, frequency, route, duration) with the original source line.
+- Extract selected laboratory observations (hemoglobin, glucose, HbA1c, lipid values, creatinine, urea, blood counts) with source-line evidence, including adjacent-line value layouts.
+- Extract a limited set of medication mentions and visible attributes (strength, dose, frequency, route, duration) with the original source line.
 - Detect selected metadata, medication mentions, blood pressure, and common document sections.
 - Display extraction diagnostics and basic data-quality flags.
 - Download structured extraction output as JSON.
+- Validate a locally stored, approved annotation corpus before model fitting.
+- Train an experimental TF-IDF + logistic-regression document classifier with group-aware holdout evaluation.
 
 The document-type score is a heuristic match score, not a calibrated probability or accuracy estimate. The medication vocabulary and extraction patterns are intentionally limited.
 
@@ -101,17 +104,20 @@ requirements.txt
 ```bash
 pytest -q
 python scripts/evaluate_baseline.py evaluation/synthetic_cases.json
+python scripts/validate_dataset.py data/annotated/documents.jsonl
+python scripts/train_classifier.py data/annotated/documents.jsonl
 ```
 
-The included evaluation cases are synthetic smoke tests only. See [evaluation/README.md](evaluation/README.md) for the annotation format and the requirements for a meaningful, approved evaluation dataset.
+The included evaluation cases are synthetic smoke tests only. See [evaluation/README.md](evaluation/README.md) for baseline evaluation and [docs/DATASET_ANNOTATION_GUIDE.md](docs/DATASET_ANNOTATION_GUIDE.md) for annotation, privacy checks, and local model training. No approved real-world dataset is included; model training must wait until one is available.
 
 GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
 ## Known limitations
 
-- No real patient dataset is included.
+- No real patient dataset is included; the ML training pipeline is provided but cannot be meaningfully trained until an approved annotated corpus is supplied.
 - Keyword routing is a transparent baseline, not a trained or validated classifier.
-- OCR can fail on poor scans, handwriting, complex tables, and multilingual documents.\n- PDF table detection is best-effort for digitally encoded tables; scanned-image table reconstruction is not supported.
+- OCR can fail on poor scans, handwriting, complex tables, and multilingual documents.
+- PDF table detection is best-effort for digitally encoded tables; scanned-image table reconstruction is not supported.
 - Extraction patterns may miss fields or attach incorrect values; always verify source snippets.
 - Medication extraction uses a small fixed vocabulary and line-oriented patterns; it will miss many medicines and complex or multi-line prescriptions. Extracted attributes are not interpreted as instructions.
 - Section detection relies on recognizable headings.
