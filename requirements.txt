@@ -1,11 +1,11 @@
 streamlit>=1.39,<2
 pymupdf>=1.24,<2
-pillow>=10,<13
+pillow>=13,<14
 pytesseract>=0.3.13,<1
 scikit-learn>=1.5,<2
 numpy>=1.26,<3
 pandas>=2.2,<3
-pytest>=8,<9
+pytest>=9.0.3,<10
 joblib>=1.3,<2
 
 fastapi>=0.115,<1
@@ -19,4 +19,6 @@ psycopg[binary]>=3.2,<4
 
 PyJWT>=2.10,<3
 argon2-cffi>=23.1,<26
-cryptography>=44,<49
+cryptography>=50,<51
+
+setuptools>=84.1,<85
