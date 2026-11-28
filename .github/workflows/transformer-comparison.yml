@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/compare_frozen_classifiers.py'
+      - 'evaluation/stage12_cases.json'
       - '.github/workflows/transformer-comparison.yml'
       - 'scripts/compare_transformers.py'
 permissions:
@@ -19,3 +21,6 @@ jobs:
       - run: pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu
       - run: pip install 'transformers>=5.10,<6' 'safetensors>=0.4,<1'
       - run: python scripts/compare_transformers.py
+
+      - run: pip install scikit-learn
+      - run: python scripts/compare_frozen_classifiers.py
