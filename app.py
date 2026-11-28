@@ -2,6 +2,7 @@
 import os
 import json
 import httpx
+from medluna.ui_review import evidence_rows, highlight_source
 from medluna.document_quality import compare_labs
 from io import BytesIO
 import pymupdf
@@ -118,7 +119,9 @@ else:
                 st.dataframe(fields.get(key,[]),hide_index=True)
             st.json({k:v for k,v in fields.items() if k not in {"lab_observations","medication_extractions","field_evidence"}})
         with evidence:
-            st.json(fields.get("field_evidence",{}))
+            rows=evidence_rows(fields)
+            st.dataframe(rows,hide_index=True)
+            st.caption("Select a source in Source & tables to locate a unique literal PDF match. OCR and ambiguous matches remain unhighlighted.")
         with qa:
             st.caption("Evidence only or constrained extractive candidate; verify against original.")
             st.json(result.get("qa",{"status":"No answer available"}))
@@ -135,8 +138,16 @@ else:
                 try:
                     if kind=="pdf":
                         with pymupdf.open(stream=raw,filetype="pdf") as doc:
-                            n=st.number_input("Preview page",min_value=1,max_value=len(doc),value=1)
+                            choices=evidence_rows(fields)
+                            selection=st.selectbox("Highlight evidence",range(len(choices)+1),format_func=lambda i: "No highlight" if i==0 else "Page "+str(choices[i-1]["page_number"])+": "+choices[i-1]["source"])
+                            chosen=choices[selection-1] if selection else None
+                            n=st.number_input("Preview page",min_value=1,max_value=len(doc),value=min(len(doc),max(1,int(chosen["page_number"]))) if chosen else 1,key="preview_page_"+str(payload["id"])+"_"+str(selection))
                             page=doc[int(n)-1]
+                            if chosen:
+                                if int(n)==chosen["page_number"] and highlight_source(page,chosen["source"]):
+                                    st.success("Unique literal evidence match highlighted.")
+                                else:
+                                    st.info("No unique literal match on this page; review manually.")
                             scale=min(1.5,1200/max(page.rect.width,page.rect.height))
                             st.image(page.get_pixmap(matrix=pymupdf.Matrix(scale,scale),alpha=False).tobytes("png"),caption="Original PDF page")
                     else:
@@ -148,10 +159,10 @@ else:
                     st.warning("Preview unavailable.")
             st.text_area("Redacted source text",result.get("source_text",""),height=300,disabled=True)
             st.json(result.get("sections",{}))
-            st.caption("Digital PDF tables only; row text is redacted heuristically.")
+            st.caption("Digital PDF tables only; cells are redacted heuristically.")
             for table in result.get("pdf_tables",[]):
                 st.write("Page",table["page"],"Table",table["table"])
-                st.dataframe([{"Row":row} for row in table["rows"]],hide_index=True)
+                st.dataframe(table["rows"],hide_index=True)
         with comparison:
             st.caption("Compare reported values only; no clinical interpretation.")
             if st.session_state.previous:
