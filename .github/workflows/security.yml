@@ -15,3 +15,4 @@ jobs:
       - run: pip install bandit pip-audit
       - run: bandit -r medluna -ll -ii
       - run: pip-audit
+        if: always()
