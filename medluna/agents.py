@@ -46,6 +46,16 @@ class Orchestrator:
             if suspicious_instruction(text) or (question and suspicious_instruction(question)):
                 question=None
                 trace.append({"agent":"security","status":"question_answering_blocked"})
+            from medluna.extractor import extract_sections
+            from medluna.document_parser import extract_pdf_tables
+            output["source_text"]=text
+            output["sections"]=extract_sections(text)
+            if filename.lower().endswith(".pdf"):
+                tables, table_warnings=extract_pdf_tables(data)
+                # Redact complete rows to retain context for labelled identifiers.
+                # Table cells cannot be reliably de-identified individually.
+                output["pdf_tables"]=[{"page":t["page"],"table":t["table"],"rows":[redact(" | ".join(row)) if privacy else " | ".join(row) for row in t["rows"]]} for t in tables]
+                output["table_warnings"]=table_warnings
             output["quality"]=[p.quality for p in parsed.pages]
             output["warnings"]=parsed.warnings
             output["classification"]=invoke("classification",text)
