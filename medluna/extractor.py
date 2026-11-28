@@ -1,7 +1,7 @@
 """Evidence-linked extraction of selected medical-document fields.
 
 This is a conservative pattern-based research baseline, not clinical NLP.
-Extracted values must be checked against the original document.
+Every detected value remains unverified and must be checked against the source.
 """
 import re
 
@@ -34,50 +34,85 @@ FREQUENCY_PATTERNS = [
 ]
 DURATION_RE = re.compile(r"\b(?:for\s+)?(?P<duration>\d+\s*(?:days?|weeks?|months?))\b", re.I)
 ROUTE_RE = re.compile(r"\b(oral|orally|by mouth|intravenous|IV|intramuscular|IM|topical|inhaled|inhalation|subcutaneous|SC)\b", re.I)
+PAGE_MARKER_RE = re.compile(r"^\s*\[Page\s+(\d+)\]\s*$", re.I)
+
 
 def _find(pattern: str, text: str):
     match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
     return match.group(1).strip() if match else None
 
+
+def _source_lines(text: str) -> list[dict]:
+    """Retain global and page-local line numbers from parser page markers."""
+    result = []
+    page_number = None
+    page_line = 0
+    for global_line, raw in enumerate(text.splitlines(), start=1):
+        marker = PAGE_MARKER_RE.match(raw)
+        if marker:
+            page_number = int(marker.group(1))
+            page_line = 0
+            continue
+        page_line += 1
+        if raw.strip():
+            result.append({
+                "line": global_line,
+                "page_number": page_number,
+                "page_line": page_line if page_number is not None else None,
+                "text": raw.strip(),
+            })
+    return result
+
+
 def _lab_observations(text: str) -> list[dict]:
     observations = []
-    lines = [(line_number, line.strip()) for line_number, line in enumerate(text.splitlines(), start=1) if line.strip()]
+    lines = _source_lines(text)
     number_re = re.compile(
         r"(?P<value>[-+]?\d+(?:[.,]\d+)?)\s*(?P<unit>mg/dl|g/dl|g/l|mmol/l|%|10\^?3/?(?:µl|ul|cumm)|10\^?6/?(?:µl|ul))?",
         re.I,
     )
     for field, (label_pattern, default_unit) in LAB_PATTERNS.items():
-        for index, (line_number, line) in enumerate(lines):
-            label_match = re.search(label_pattern, line, re.I)
+        for index, item in enumerate(lines):
+            label_match = re.search(label_pattern, item["text"], re.I)
             if not label_match:
                 continue
-            remainder = line[label_match.end():]
+            remainder = item["text"][label_match.end():]
             match = number_re.search(remainder)
-            evidence_lines = [line]
+            evidence = [item]
+            evidence_type = "same_line"
             if not match and index + 1 < len(lines):
-                next_line_number, next_line = lines[index + 1]
-                match = number_re.search(next_line)
-                if match:
-                    evidence_lines.append(next_line)
+                candidate = lines[index + 1]
+                # Do not consume the next named laboratory result as this field's value.
+                next_is_label = any(re.search(pattern, candidate["text"], re.I) for pattern, _ in LAB_PATTERNS.values())
+                if not next_is_label:
+                    match = number_re.search(candidate["text"])
+                    if match:
+                        evidence.append(candidate)
+                        evidence_type = "next_nonempty_line"
             if match:
                 observations.append({
                     "field": field,
                     "value": match.group("value").replace(",", "."),
                     "unit": match.group("unit") or default_unit,
-                    "source": " | ".join(evidence_lines)[:320],
-                    "line": line_number,
-                    "value_line": line_number if len(evidence_lines) == 1 else next_line_number,
+                    "source": " | ".join(row["text"] for row in evidence)[:320],
+                    "line": item["line"],
+                    "value_line": evidence[-1]["line"],
+                    "page_number": item["page_number"],
+                    "page_line": item["page_line"],
+                    "value_page_number": evidence[-1]["page_number"],
+                    "value_page_line": evidence[-1]["page_line"],
+                    "evidence_type": evidence_type,
+                    "review_status": "needs_human_verification",
                 })
                 break
     return observations
 
+
 def _medication_extractions(text: str) -> list[dict]:
     """Extract visible prescription attributes for a small known-drug vocabulary."""
     results = []
-    for line_number, raw_line in enumerate(text.splitlines(), start=1):
-        line = raw_line.strip()
-        if not line:
-            continue
+    for item in _source_lines(text):
+        line = item["text"]
         for name in MEDICATIONS:
             if not re.search(rf"\b{re.escape(name)}\b", line, re.I):
                 continue
@@ -94,15 +129,46 @@ def _medication_extractions(text: str) -> list[dict]:
                 "duration": duration.group("duration") if duration else None,
                 "route": route.group(0) if route else None,
                 "source": line[:320],
-                "line": line_number,
+                "line": item["line"],
+                "page_number": item["page_number"],
+                "page_line": item["page_line"],
+                "review_status": "needs_human_verification",
             })
     return results
 
+
+def _field_evidence(text: str) -> dict:
+    patterns = {
+        "age_years": (r"\b(?:age|aged)\s*[:\-]?\s*(\d{1,3})\s*(?:years?|yrs?)?\b", "Age"),
+        "document_date": (r"\b(?:date|report\s*date|collection\s*date|visit\s*date)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})", "Date"),
+        "patient_identifier_detected": (r"\b(?:patient\s*id|uhid|mrn|record\s*no)\s*[:#\-]?\s*([A-Z0-9\-/]+)", "Patient identifier"),
+        "blood_pressure": (r"\b(?:bp|blood\s+pressure)\s*[:\-]?\s*(\d{2,3}\s*/\s*\d{2,3})", "Blood pressure"),
+    }
+    lines = _source_lines(text)
+    result = {}
+    for field, (pattern, label) in patterns.items():
+        match = re.search(pattern, text, re.I)
+        if not match:
+            continue
+        absolute_line = text[:match.start()].count("\n") + 1
+        source_line = next((row for row in lines if row["line"] == absolute_line), None)
+        result[field] = {
+            "value": True if field == "patient_identifier_detected" else match.group(1),
+            "source": source_line["text"][:320] if source_line else label,
+            "line": absolute_line,
+            "page_number": source_line["page_number"] if source_line else None,
+            "page_line": source_line["page_line"] if source_line else None,
+            "review_status": "needs_human_verification",
+        }
+    return result
+
+
 def extract_fields(text: str) -> dict:
-    age = _find(r"\b(?:age|aged)\s*[:\-]?\s*(\d{1,3})\s*(?:years?|yrs?)?\b", text)
-    date = _find(r"\b(?:date|report\s*date|collection\s*date|visit\s*date)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})", text)
-    patient_id = _find(r"\b(?:patient\s*id|uhid|mrn|record\s*no)\s*[:#\-]?\s*([A-Z0-9\-/]+)", text)
-    bp = _find(r"\b(?:bp|blood\s+pressure)\s*[:\-]?\s*(\d{2,3}\s*/\s*\d{2,3})", text)
+    evidence = _field_evidence(text)
+    age = evidence.get("age_years", {}).get("value")
+    date = evidence.get("document_date", {}).get("value")
+    patient_id = evidence.get("patient_identifier_detected", {}).get("value", False)
+    bp = evidence.get("blood_pressure", {}).get("value")
     medications = _medication_extractions(text)
     medication_names = list(dict.fromkeys(item["name"] for item in medications))
     return {
@@ -110,10 +176,12 @@ def extract_fields(text: str) -> dict:
         "document_date": date,
         "patient_identifier_detected": bool(patient_id),
         "blood_pressure": bp,
+        "field_evidence": evidence,
         "lab_observations": _lab_observations(text),
         "medication_mentions": medication_names,
         "medication_extractions": medications,
     }
+
 
 def extract_sections(text: str) -> dict[str, str]:
     headings = {
@@ -130,7 +198,7 @@ def extract_sections(text: str) -> dict[str, str]:
     active = None
     for line in lines:
         clean = line.strip()
-        if not clean:
+        if not clean or PAGE_MARKER_RE.match(clean):
             continue
         matched = next((key for key, pattern in headings.items() if re.fullmatch(rf"\s*(?:{pattern})\s*[:\-]?\s*", clean, re.I)), None)
         if matched:
