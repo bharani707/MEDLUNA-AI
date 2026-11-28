@@ -46,3 +46,9 @@ reports/document_classifier_metrics.json
 
 *.sqlite3
 *.sqlite3-*
+
+mlruns/
+mlartifacts/
+version-manifest.json
+*.dump
+*.backup
