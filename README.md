@@ -1,48 +1,52 @@
 # MEDLUNA AI
-## AI-Powered Medical Document Intelligence and Clinical Information Extraction
+### Medical Document Intelligence with Evidence-Linked Information Extraction
 
-MEDLUNA AI is an educational document-intelligence prototype that turns medical PDFs and scanned images into structured, reviewable information. It demonstrates document text extraction, document-type classification, clinical-field extraction, basic consistency checks, and concise summaries.
+MEDLUNA AI is an academic AI/ML prototype that converts medical PDFs and scanned images into structured, reviewable information. It combines document parsing, OCR fallback, explainable document routing, selected clinical-field extraction, section detection, quality checks, and a human-review dashboard.
 
-> **Safety and scope:** MEDLUNA AI is not a medical device, diagnostic system, clinical decision-support system, or substitute for a qualified healthcare professional. Extracted values and summaries may be incomplete or incorrect. Do not use this prototype for diagnosis, treatment, triage, insurance adjudication, or emergency decisions. Use synthetic or properly de-identified documents only.
+> **Safety:** This is an educational prototype, not a medical device or clinical decision-support system. It must not be used for diagnosis, treatment, triage, emergency routing, or patient-care decisions. Use synthetic or properly de-identified documents only.
 
-## What it does
+## Current capabilities
 
-1. Accepts PDF, PNG, and JPEG medical documents.
-2. Extracts embedded PDF text and attempts OCR for scanned pages/images.
-3. Classifies a document into a small set of categories using a TF-IDF + Logistic Regression baseline.
-4. Extracts selected fields such as dates, age, common laboratory values, blood pressure, and medication mentions.
-5. Runs transparent format/range heuristics and flags values for human review. These are not clinical interpretations.
-6. Produces a short extractive summary from the document text.
-7. Displays the original extracted text alongside the structured output so users can verify every result.
+- Upload PDF, PNG, JPG, and JPEG documents.
+- Extract embedded PDF text with PyMuPDF.
+- Attempt OCR on scanned PDF pages and images with Tesseract.
+- Route documents into laboratory report, prescription, discharge summary, clinical note, or referral letter using transparent keyword scoring.
+- Extract selected laboratory observations (hemoglobin, glucose, HbA1c, lipid values, creatinine, urea, blood counts) with source-line evidence.
+- Detect selected metadata, medication mentions, blood pressure, and common document sections.
+- Display extraction diagnostics and basic data-quality flags.
+- Download structured extraction output as JSON.
 
-Supported starter categories: laboratory report, prescription, discharge summary, clinical note, and referral letter.
+The document-type score is a heuristic match score, not a calibrated probability or accuracy estimate. The medication vocabulary and extraction patterns are intentionally limited.
 
 ## Architecture
 
 ```text
-PDF / scanned image
-        |
-        v
-Text extraction (PyMuPDF / optional Tesseract OCR)
-        |
-        v
-Text cleanup
-        |
-        +----------------------------+
-        |                            |
-        v                            v
-TF-IDF document classifier     Field extraction
-        |                            |
-        +-------------+--------------+
-                      |
-                      v
-             Heuristic validation
-                      |
-                      v
-             Extractive summary
-                      |
-                      v
-             Streamlit review UI
+PDF / image
+    |
+    v
+Input validation
+    |
+    v
+PyMuPDF text extraction / Tesseract OCR
+    |
+    v
+Normalized page text
+    |
+    +---------------------+----------------------+
+    |                     |                      |
+    v                     v                      v
+Document routing    Field extraction       Section detection
+    |                     |                      |
+    +---------------------+----------------------+
+                          |
+                          v
+                 Data-quality review
+                          |
+                          v
+              Evidence-linked dashboard
+                          |
+                          v
+                    JSON export
 ```
 
 ## Quick start
@@ -69,22 +73,13 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit (normally http://localhost:8501).
+Open the local Streamlit URL, normally http://localhost:8501.
 
-### OCR setup (optional)
+### OCR installation
 
-Text-based PDFs work without OCR. For scanned PDFs and images, install the Tesseract OCR engine separately and ensure its executable is available on your PATH. Then install the Python packages from requirements.txt; MEDLUNA AI will attempt OCR and show a warning if the engine is unavailable.
+Text-based PDFs do not require OCR. For scanned PDFs and images, install the Tesseract OCR engine separately and ensure it is available on PATH. The Python package `pytesseract` is only a wrapper; it does not install the OCR engine.
 
-## Extracted information
-
-The first implementation extracts a limited set of fields using transparent patterns:
-- document date, patient age, and patient identifier when explicitly present;
-- hemoglobin, glucose, HbA1c, total cholesterol, and blood pressure when recognizable;
-- medication-name mentions from a small starter vocabulary.
-
-This is not comprehensive clinical NLP. OCR errors, unusual layouts, handwritten content, units, and ambiguous values can cause missed or incorrect extraction. Always compare extracted values with the source document.
-
-## Project structure
+## Repository structure
 
 ```text
 app.py
@@ -94,39 +89,39 @@ medluna/
   extractor.py
   summarizer.py
   validator.py
-tests/
-  test_extractor.py
 docs/
   METHODOLOGY.md
+tests/
+  test_extractor.py
 requirements.txt
 ```
 
-## Evaluation plan
+## Run tests
 
-The bundled classifier uses a small, hand-authored synthetic training corpus only to demonstrate the pipeline. It is not a benchmark and must not be presented as evidence of real-world accuracy. Before making performance claims, create a consented/de-identified and appropriately licensed evaluation set, define document-level train/test splits, manually annotate ground truth, and report per-class precision, recall, F1, extraction precision/recall, and OCR failure rates. Do not split pages from the same document across train and test.
+```bash
+pytest -q
+```
 
-## Limitations and responsible use
+GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
-- No real patient records are bundled with this repository.
-- Do not upload identifiable patient data to a public demo or public repository.
-- Do not treat heuristic flags or summaries as medical advice.
-- The starter medication vocabulary and field patterns are incomplete.
-- Handwriting recognition is not supported as a reliable capability.
-- No clinical validation, regulatory clearance, security audit, or production deployment is claimed.
+## Known limitations
 
-## Development status
+- No real patient dataset is included.
+- Keyword routing is a transparent baseline, not a trained or validated classifier.
+- OCR can fail on poor scans, handwriting, complex tables, and multilingual documents.
+- Extraction patterns may miss fields or attach incorrect values; always verify source snippets.
+- The medication vocabulary is incomplete.
+- Section detection relies on recognizable headings.
+- No clinical accuracy, security audit, regulatory clearance, or production readiness is claimed.
 
-- [x] Initial Streamlit workflow and document upload
-- [x] PDF text extraction and optional OCR fallback
-- [x] Baseline document classification
-- [x] Starter clinical-field extraction
-- [x] Transparent heuristic review flags
-- [x] Extractive summary
-- [ ] Build and annotate a de-identified evaluation dataset
-- [ ] Measure classification and extraction performance
-- [ ] Add robust layout-aware extraction and multilingual OCR
-- [ ] Add authentication, access control, encryption, audit logs, and secure storage before any real-world deployment
+## Research evaluation plan
+
+A meaningful evaluation requires an appropriately licensed, consented or de-identified corpus with document-level annotations. Split by patient/document before fitting any learned model. Report per-class precision, recall and F1; field-level extraction precision/recall; evidence-span accuracy; OCR error rates; and failure cases. Do not describe the current heuristic score as model confidence.
+
+## Responsible use and privacy
+
+Do not upload identifiable patient records to public deployments or commit them to GitHub. This prototype does not provide production-grade authentication, encryption, audit trails, access controls, or retention management. Those controls and appropriate legal, institutional, ethical, regulatory, and clinical reviews are prerequisites before any real-world healthcare use.
 
 ## License
 
-No license has been selected yet. Standard copyright applies until a license is added.
+No open-source license has been selected. Standard copyright applies until a license is added.
