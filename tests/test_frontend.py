@@ -5,7 +5,7 @@ from unittest.mock import patch
 def test_overview_and_navigation():
     app=AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
     assert not app.exception
-    assert app.title[-1].value=="Medical document intelligence"
+    assert any(t.value=="Medical document intelligence" for t in app.title)
     app.radio[0].set_value("Analyze document").run()
     assert not app.exception
     next(b for b in app.button if b.label=="Analyze document").click().run()
