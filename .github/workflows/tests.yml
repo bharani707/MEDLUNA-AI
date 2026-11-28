@@ -19,3 +19,5 @@ jobs:
       - run: python scripts/generate_synthetic_corpus.py
       - run: python scripts/validate_dataset.py data/generated/synthetic_documents.jsonl
       - run: python scripts/train_classifier.py data/generated/synthetic_documents.jsonl --model-out /tmp/medluna-synthetic-model.joblib --report-out /tmp/medluna-synthetic-metrics.json
+
+      - run: python -m scripts.benchmark_agents
