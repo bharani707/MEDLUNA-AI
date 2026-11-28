@@ -33,3 +33,9 @@ jobs:
         with:
           name: stage12-benchmark
           path: /tmp/medluna-stage12.json
+
+      - run: python -m scripts.benchmark_end_to_end
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage12-end-to-end
+          path: /tmp/medluna-e2e.json
