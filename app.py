@@ -2,6 +2,10 @@
 import os
 import json
 import httpx
+from medluna.document_quality import compare_labs
+from io import BytesIO
+import pymupdf
+from PIL import Image
 import streamlit as st
 
 st.set_page_config(page_title="MEDLUNA AI", page_icon="✚", layout="wide")
@@ -10,7 +14,7 @@ st.markdown("""<style>
 [data-testid="stMetric"] {border: 1px solid #94a3b855; border-radius: 12px; padding: 16px;}
 </style>""", unsafe_allow_html=True)
 BASE=os.getenv("MEDLUNA_API_URL","http://127.0.0.1:8000").rstrip("/")
-for key,default in {"token":"","result":None,"upload_epoch":0}.items():
+for key,default in {"token":"","result":None,"upload_epoch":0,"previous":None,"preview":None}.items():
     if key not in st.session_state: st.session_state[key]=default
 
 def request(method,path,**kwargs):
@@ -29,6 +33,8 @@ with st.sidebar:
     st.caption("DOCUMENT INTELLIGENCE / RESEARCH")
     page=st.radio("Workspace",["Overview","Analyze document","Document history","Privacy & access"])
     if st.button("Clear session / sign out"):
+        st.session_state.previous=None
+        st.session_state.preview=None
         st.session_state.token=""
         st.session_state.result=None
         st.session_state.upload_epoch+=1
@@ -53,6 +59,8 @@ elif page=="Privacy & access":
         if st.form_submit_button("Sign in"):
             result=request("POST","/v1/auth/login",data={"username":username,"password":password})
             if result and result.get("access_token"):
+                st.session_state.previous=None
+                st.session_state.preview=None
                 st.session_state.token=result["access_token"]
                 st.session_state.result=None
                 st.session_state.upload_epoch+=1
@@ -76,7 +84,9 @@ else:
         claims=c2.checkbox("Claim consistency checks")
         submit=st.form_submit_button("Analyze document",type="primary")
     if submit:
+        old=st.session_state.result
         st.session_state.result=None
+        st.session_state.preview=None
         if not approved or upload is None:
             st.error("Select a document and confirm approval.")
         elif not 0<upload.size<=20*1024*1024:
@@ -84,6 +94,9 @@ else:
         else:
             with st.spinner("Processing approved document..."):
                 st.session_state.result=request("POST","/v1/documents",files={"file":("document."+upload.name.rsplit(".",1)[-1].lower(),upload.getvalue())},data={"approved":"true","question":question,"interoperability":str(interoperability).lower(),"claims":str(claims).lower()})
+            if st.session_state.result:
+                if old: st.session_state.previous=old
+                st.session_state.preview=(upload.name.rsplit(".",1)[-1].lower(),upload.getvalue())
     if st.session_state.result:
         payload=st.session_state.result
         result=payload["result"]
@@ -93,7 +106,7 @@ else:
         c1.metric("Document category",result.get("classification",{}).get("label","Unknown").replace("_"," ").title())
         c2.metric("Lab observations",len(fields.get("lab_observations",[])))
         c3.metric("Medication mentions",len(fields.get("medication_extractions",[])))
-        overview,data,evidence,qa,trace,exchange=st.tabs(["Review","Extracted data","Evidence","Question answering","Processing timeline","FHIR / claims"])
+        overview,data,evidence,qa,trace,exchange,source,comparison=st.tabs(["Review","Extracted data","Evidence","Question answering","Processing timeline","FHIR / claims","Source & tables","Compare"])
         with overview:
             st.json(result.get("classification",{}))
             for flag in result.get("review_flags",[]): st.warning(str(flag))
@@ -115,4 +128,34 @@ else:
             st.caption("Illustrative research interoperability and claim checks, not certified coding or adjudication.")
             st.json(result.get("interoperability",{}))
             st.json(result.get("claims",{}))
+        with source:
+            st.caption("Original preview may contain identifiers. Use approved documents only.")
+            if st.session_state.preview:
+                kind,raw=st.session_state.preview
+                try:
+                    if kind=="pdf":
+                        with pymupdf.open(stream=raw,filetype="pdf") as doc:
+                            n=st.number_input("Preview page",min_value=1,max_value=len(doc),value=1)
+                            page=doc[int(n)-1]
+                            scale=min(1.5,1200/max(page.rect.width,page.rect.height))
+                            st.image(page.get_pixmap(matrix=pymupdf.Matrix(scale,scale),alpha=False).tobytes("png"),caption="Original PDF page")
+                    else:
+                        with Image.open(BytesIO(raw)) as im:
+                            if im.width*im.height<=16000000:
+                                im.thumbnail((1200,1200))
+                                st.image(im.copy(),caption="Original image")
+                except Exception:
+                    st.warning("Preview unavailable.")
+            st.text_area("Redacted source text",result.get("source_text",""),height=300,disabled=True)
+            st.json(result.get("sections",{}))
+            st.caption("Digital PDF tables only; row text is redacted heuristically.")
+            for table in result.get("pdf_tables",[]):
+                st.write("Page",table["page"],"Table",table["table"])
+                st.dataframe([{"Row":row} for row in table["rows"]],hide_index=True)
+        with comparison:
+            st.caption("Compare reported values only; no clinical interpretation.")
+            if st.session_state.previous:
+                st.json(compare_labs(st.session_state.previous["result"]["fields"],fields))
+            else:
+                st.info("Analyze a second document in this session to compare with the previous result.")
         st.download_button("Export unverified JSON",json.dumps(payload,indent=2),file_name="medluna-review.json",mime="application/json")
