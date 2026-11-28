@@ -1,7 +1,7 @@
-"""Evidence-linked extraction of common document fields and lab observations.
+"""Evidence-linked extraction of selected medical-document fields.
 
-Patterns are intentionally conservative. Every extracted result includes a source
-snippet so a human can verify it against the uploaded document.
+This is a conservative pattern-based research baseline, not clinical NLP.
+Extracted values must be checked against the original document.
 """
 import re
 
@@ -24,6 +24,16 @@ MEDICATIONS = [
     "omeprazole", "amlodipine", "ibuprofen", "azithromycin", "cetirizine",
     "pantoprazole", "losartan", "insulin", "doxycycline", "ciprofloxacin",
 ]
+STRENGTH_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|ml|mL)(?:\s*/\s*\d+(?:\.\d+)?\s*(?:ml|mL))?\b", re.I)
+DOSE_RE = re.compile(r"\b(?:\d+(?:\.\d+)?\s*(?:tablets?|tabs?|capsules?|caps?|ml|drops?|puffs?|units?)|one|two)\b", re.I)
+FREQUENCY_PATTERNS = [
+    r"\b(?:once|twice|thrice)\s+daily\b|\b(?:once|twice)\s+a\s+day\b",
+    r"\b(?:OD|BD|BID|TDS|TID|QID|QHS|HS|SOS|PRN)\b",
+    r"\b\d+\s*[-–]\s*\d+\s*[-–]\s*\d+\b",
+    r"\bevery\s+\d+\s+hours?\b",
+]
+DURATION_RE = re.compile(r"\b(?:for\s+)?\d+\s*(?:days?|weeks?|months?)\b", re.I)
+ROUTE_RE = re.compile(r"\b(oral|orally|by mouth|intravenous|IV|intramuscular|IM|topical|inhaled|inhalation|subcutaneous|SC)\b", re.I)
 
 def _find(pattern: str, text: str):
     match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
@@ -32,45 +42,77 @@ def _find(pattern: str, text: str):
 def _lab_observations(text: str) -> list[dict]:
     observations = []
     lines = [line.strip() for line in text.splitlines() if line.strip()]
+    number_re = re.compile(
+        r"(?P<value>[-+]?\d+(?:[.,]\d+)?)\s*(?P<unit>mg/dl|g/dl|g/l|mmol/l|%|10\^?3/?(?:µl|ul|cumm)|10\^?6/?(?:µl|ul))?",
+        re.I,
+    )
     for field, (label_pattern, default_unit) in LAB_PATTERNS.items():
         for index, line in enumerate(lines):
-            if not re.search(label_pattern, line, re.IGNORECASE):
+            label_match = re.search(label_pattern, line, re.I)
+            if not label_match:
                 continue
-            # Prefer a value on the same line; allow table-like label/value next line.
-            label_match = re.search(label_pattern, line, re.IGNORECASE)
-            # Search after the label so digits inside names such as HbA1c
-            # cannot be mistaken for the measured result.
-            remainder = line[label_match.end():] if label_match else line
-            candidate = remainder
-            if not re.search(r"[-+]?\d+(?:[.,]\d+)?", candidate) and index + 1 < len(lines):
-                candidate = lines[index + 1]
-            match = re.search(
-                r"(?P<value>[-+]?\d+(?:[.,]\d+)?)\s*(?P<unit>mg/dl|g/dl|g/l|mmol/l|%|10\^?3/?(?:µl|ul|cumm)|10\^?6/?(?:µl|ul))?",
-                candidate, re.IGNORECASE
-            )
+            remainder = line[label_match.end():]
+            match = number_re.search(remainder)
+            evidence_lines = [line]
+            if not match and index + 1 < len(lines):
+                next_line = lines[index + 1]
+                match = number_re.search(next_line)
+                if match:
+                    evidence_lines.append(next_line)
             if match:
-                raw = match.group("value").replace(",", ".")
-                unit = match.group("unit") or default_unit
                 observations.append({
-                    "field": field, "value": raw, "unit": unit,
-                    "source": line[:240] if remainder else candidate[:240], "line": index + 1,
+                    "field": field,
+                    "value": match.group("value").replace(",", "."),
+                    "unit": match.group("unit") or default_unit,
+                    "source": " | ".join(evidence_lines)[:320],
+                    "line": index + 1,
+                    "value_line": index + 1 if len(evidence_lines) == 1 else index + 2,
                 })
                 break
     return observations
+
+def _medication_extractions(text: str) -> list[dict]:
+    """Extract visible prescription attributes for a small known-drug vocabulary."""
+    results = []
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        for name in MEDICATIONS:
+            if not re.search(rf"\b{re.escape(name)}\b", line, re.I):
+                continue
+            strength = STRENGTH_RE.search(line)
+            dose = DOSE_RE.search(line)
+            frequency = next((re.search(pattern, line, re.I) for pattern in FREQUENCY_PATTERNS if re.search(pattern, line, re.I)), None)
+            duration = DURATION_RE.search(line)
+            route = ROUTE_RE.search(line)
+            results.append({
+                "name": name,
+                "strength": strength.group(0) if strength else None,
+                "dose": dose.group(0) if dose else None,
+                "frequency": frequency.group(0) if frequency else None,
+                "duration": duration.group(0) if duration else None,
+                "route": route.group(0) if route else None,
+                "source": line[:320],
+                "line": line_number,
+            })
+    return results
 
 def extract_fields(text: str) -> dict:
     age = _find(r"\b(?:age|aged)\s*[:\-]?\s*(\d{1,3})\s*(?:years?|yrs?)?\b", text)
     date = _find(r"\b(?:date|report\s*date|collection\s*date|visit\s*date)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})", text)
     patient_id = _find(r"\b(?:patient\s*id|uhid|mrn|record\s*no)\s*[:#\-]?\s*([A-Z0-9\-/]+)", text)
     bp = _find(r"\b(?:bp|blood\s+pressure)\s*[:\-]?\s*(\d{2,3}\s*/\s*\d{2,3})", text)
-    medication_hits = [name for name in MEDICATIONS if re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE)]
+    medications = _medication_extractions(text)
+    medication_names = list(dict.fromkeys(item["name"] for item in medications))
     return {
         "age_years": age,
         "document_date": date,
         "patient_identifier_detected": bool(patient_id),
         "blood_pressure": bp,
         "lab_observations": _lab_observations(text),
-        "medication_mentions": medication_hits,
+        "medication_mentions": medication_names,
+        "medication_extractions": medications,
     }
 
 def extract_sections(text: str) -> dict[str, str]:
@@ -90,7 +132,7 @@ def extract_sections(text: str) -> dict[str, str]:
         clean = line.strip()
         if not clean:
             continue
-        matched = next((key for key, pattern in headings.items() if re.fullmatch(rf"\s*(?:{pattern})\s*[:\-]?\s*", clean, re.IGNORECASE)), None)
+        matched = next((key for key, pattern in headings.items() if re.fullmatch(rf"\s*(?:{pattern})\s*[:\-]?\s*", clean, re.I)), None)
         if matched:
             active = matched
             found.setdefault(active, [])
