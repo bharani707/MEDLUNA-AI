@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: medluna
+      POSTGRES_DB: medluna
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-U","medluna","-d","medluna"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: .
+    environment:
+      MEDLUNA_DATABASE_URL: ${MEDLUNA_DATABASE_URL:?required}
+    command: ["alembic","upgrade","head"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    environment:
+      MEDLUNA_DATABASE_URL: ${MEDLUNA_DATABASE_URL:?required}
+      MEDLUNA_API_KEY: ${MEDLUNA_API_KEY:?required}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  dbdata:
