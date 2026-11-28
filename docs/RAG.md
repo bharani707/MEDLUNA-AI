@@ -3,3 +3,6 @@ Install requirements-transformers.txt plus sentencepiece. Run python scripts/dow
 
 ## Verified baseline (2026-11-28)
 Run 46151483654 passed actual MiniLM and FLAN-T5 CPU inference. Three synthetic scenarios: retrieval/abstention correct 3/3; exact answer/abstention correct 2/3. Hemoglobin answer was g/dL instead of 12 g/dL; date was correct; unrelated question abstained. A subsequent numeric-result guard rejects unit-only candidates and preserves evidence; its verification is pending. These tiny-set scores are not general accuracy or clinical validation. Earlier runs failed on empty generation; revised contextual prompt and minimum token setting passed.
+
+## Final Stage 7 verification
+Run 46151565002 passed: unit-only candidate rejected with generation_status=incomplete_numeric_candidate, answer null, evidence retained on page 2. Retrieval/abstention 3/3; exact answer/abstention 2/3. Regression run 46151570040 passed 52 tests in 1.39 seconds. Stage 7 closed at experimental backend scope; UI integration, broader evaluation and stronger completeness validation remain future work. No clinical validation.
