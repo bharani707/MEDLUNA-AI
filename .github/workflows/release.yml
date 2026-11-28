@@ -25,7 +25,10 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
       - run: docker save medluna-ai-api | gzip > medluna-image.tar.gz
-      - run: sha256sum medluna-image.tar.gz > SHA256SUMS
+      - run: |
+          sha256sum medluna-image.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          docker load -i medluna-image.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: verified-image
