@@ -69,7 +69,7 @@ def classify_document_with_metadata(text: str, model_path: str | None = None) ->
                 "label": label,
                 "score": score,
                 "method": "keyword_fallback",
-                "note": f"Configured model could not be loaded ({type(exc).__name__}); using keyword routing instead.",
+                "note": ("Configured model artifact not found; using keyword routing instead." if isinstance(exc, FileNotFoundError) else f"Configured model could not be loaded ({type(exc).__name__}); using keyword routing instead."),
             }
 
     label, score = _keyword_classify(text)
