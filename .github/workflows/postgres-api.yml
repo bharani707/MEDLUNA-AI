@@ -2,6 +2,8 @@ name: PostgreSQL API integration
 on:
   push:
     paths:
+      - 'scripts/benchmark_repository.py'
+      - 'scripts/benchmark_fields.py'
       - 'scripts/benchmark_end_to_end.py'
       - 'requirements.txt'
       - 'medluna/security.py'
@@ -23,7 +25,7 @@ jobs:
           POSTGRES_DB: medluna
         ports:
           - 5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+        options: --health-cmd "pg_isready -U medluna -d medluna" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       MEDLUNA_DATABASE_URL: postgresql+psycopg://medluna:test-only@localhost:5432/medluna
     steps:
@@ -34,6 +36,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: alembic upgrade head
       - run: python -m scripts.benchmark_api
+      - run: python -m scripts.benchmark_repository
+      - run: python -m scripts.benchmark_fields
       - run: python -m scripts.benchmark_end_to_end
       - uses: actions/upload-artifact@v4
         with:
