@@ -21,18 +21,20 @@ class Orchestrator:
                  extractor=extract_fields, validator=review_fields):
         self._tools={"intake":intake,"ocr":parser,"classification":classifier,
                      "extraction":extractor,"validation":validator}
-    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None):
+    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None,planner=None):
         trace=[]
         output={"status":"needs_human_review","review_required":True,"trace":trace,
                 "notice":"Academic prototype; not for patient care."}
         def invoke(name,*args):
-            try:
-                value=self._tools[name](*args)
-                trace.append({"agent":name,"status":"completed"})
-                return value
-            except Exception as exc:
-                trace.append({"agent":name,"status":"failed","error_type":type(exc).__name__})
-                raise
+            for attempt in range(1,3):
+                try:
+                    value=self._tools[name](*args)
+                    trace.append({"agent":name,"status":"completed","attempt":attempt})
+                    return value
+                except Exception as exc:
+                    retry = name=="ocr" and isinstance(exc, TimeoutError) and attempt==1
+                    trace.append({"agent":name,"status":"retry" if retry else "failed","error_type":type(exc).__name__,"attempt":attempt})
+                    if not retry: raise
         try:
             invoke("intake",data,filename,approved)
             parsed=invoke("ocr",data,filename)
@@ -46,7 +48,15 @@ class Orchestrator:
             output["review_flags"]=invoke("validation",output["fields"])
             if question:
                 try:
-                    output["qa"]=answer(parsed.text,question,approved=True,encoder=encoder,generator=generator) if encoder is not None else evidence_answer(parsed.text,question)
+                    route="semantic" if encoder is not None else "lexical"
+                    if planner is not None and encoder is not None:
+                        try:
+                            choice=planner("Choose lexical or semantic retrieval. Question: "+question[:500]).strip().lower()
+                            if choice in {"lexical","semantic"}: route=choice
+                            trace.append({"agent":"planner","status":"completed","route":route})
+                        except Exception:
+                            trace.append({"agent":"planner","status":"fallback","route":route})
+                    output["qa"]=answer(parsed.text,question,approved=True,encoder=encoder,generator=generator) if route=="semantic" else evidence_answer(parsed.text,question)
                     trace.append({"agent":"retrieval","status":output["qa"]["status"]})
                 except Exception as exc:
                     trace.append({"agent":"retrieval","status":"failed","error_type":type(exc).__name__})
