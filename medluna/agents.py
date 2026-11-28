@@ -5,6 +5,7 @@ from medluna.extractor import extract_fields
 from medluna.validator import review_fields
 from medluna.rag import answer
 from medluna.pipeline import evidence_answer
+from medluna.security import redact, suspicious_instruction
 
 def intake(data, filename, approved):
     if not approved:
@@ -21,7 +22,7 @@ class Orchestrator:
                  extractor=extract_fields, validator=review_fields):
         self._tools={"intake":intake,"ocr":parser,"classification":classifier,
                      "extraction":extractor,"validation":validator}
-    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None,planner=None,interoperability=False,claims=False):
+    def run(self,data,filename,*,approved=False,question=None,encoder=None,generator=None,planner=None,interoperability=False,claims=False,privacy=False):
         trace=[]
         output={"status":"needs_human_review","review_required":True,"trace":trace,
                 "notice":"Academic prototype; not for patient care."}
@@ -41,10 +42,14 @@ class Orchestrator:
             if not parsed.text.strip():
                 output["status"]="extraction_failed"
                 return output
+            text=redact(parsed.text) if privacy else parsed.text
+            if suspicious_instruction(text) or (question and suspicious_instruction(question)):
+                question=None
+                trace.append({"agent":"security","status":"question_answering_blocked"})
             output["quality"]=[p.quality for p in parsed.pages]
             output["warnings"]=parsed.warnings
-            output["classification"]=invoke("classification",parsed.text)
-            output["fields"]=invoke("extraction",parsed.text)
+            output["classification"]=invoke("classification",text)
+            output["fields"]=invoke("extraction",text)
             output["review_flags"]=invoke("validation",output["fields"])
             if question:
                 try:
@@ -56,17 +61,17 @@ class Orchestrator:
                             trace.append({"agent":"planner","status":"completed","route":route})
                         except Exception:
                             trace.append({"agent":"planner","status":"fallback","route":route})
-                    output["qa"]=answer(parsed.text,question,approved=True,encoder=encoder,generator=generator) if route=="semantic" else evidence_answer(parsed.text,question)
+                    output["qa"]=answer(text,question,approved=True,encoder=encoder,generator=generator) if route=="semantic" else evidence_answer(text,question)
                     trace.append({"agent":"retrieval","status":output["qa"]["status"]})
                 except Exception as exc:
                     trace.append({"agent":"retrieval","status":"failed","error_type":type(exc).__name__})
             if interoperability:
                 from medluna.interoperability import interoperability_report
-                output["interoperability"]=interoperability_report(parsed.text,approved=True)
+                output["interoperability"]=interoperability_report(text,approved=True)
                 trace.append({"agent":"interoperability","status":"completed"})
             if claims:
                 from medluna.rcm import document_claim
-                output["claims"]=document_claim(parsed.text,approved=True)
+                output["claims"]=document_claim(text,approved=True)
                 trace.append({"agent":"claims","status":"completed"})
             trace.append({"agent":"review","status":"human_review_required"})
             return output
