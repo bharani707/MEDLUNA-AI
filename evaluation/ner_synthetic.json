@@ -1,0 +1,42 @@
+[
+  {
+    "text": "The patient received metformin 500 mg daily.",
+    "entities": [
+      {
+        "start": 21,
+        "end": 30,
+        "label": "Medication"
+      },
+      {
+        "start": 31,
+        "end": 34,
+        "label": "Dosage"
+      }
+    ]
+  },
+  {
+    "text": "The patient received amoxicillin 250 mg.",
+    "entities": [
+      {
+        "start": 21,
+        "end": 32,
+        "label": "Medication"
+      },
+      {
+        "start": 33,
+        "end": 36,
+        "label": "Dosage"
+      }
+    ]
+  },
+  {
+    "text": "The patient received insulin.",
+    "entities": [
+      {
+        "start": 21,
+        "end": 28,
+        "label": "Medication"
+      }
+    ]
+  }
+]
