@@ -42,3 +42,13 @@ def test_unconfigured(tmp_path,monkeypatch):
     monkeypatch.delenv("MEDLUNA_API_KEY",raising=False)
     c=TestClient(create_app(str(tmp_path/"db.sqlite3")))
     assert c.get("/v1/documents").status_code==503
+
+
+def test_pagination(client):
+    for _ in range(2):
+        assert client.post("/v1/documents",headers=HEADERS,files={"file":("x.pdf",pdf())},data={"approved":"true"}).status_code==200
+    first=client.get("/v1/documents?limit=1",headers=HEADERS).json()
+    second=client.get("/v1/documents?limit=1&offset=1",headers=HEADERS).json()
+    assert len(first)==len(second)==1 and first[0]["id"]!=second[0]["id"]
+    assert client.get("/v1/documents?status=unknown",headers=HEADERS).json()==[]
+    assert client.get("/v1/documents?limit=101",headers=HEADERS).status_code==422
