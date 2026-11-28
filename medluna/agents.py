@@ -52,9 +52,8 @@ class Orchestrator:
             output["sections"]=extract_sections(text)
             if filename.lower().endswith(".pdf"):
                 tables, table_warnings=extract_pdf_tables(data)
-                # Redact complete rows to retain context for labelled identifiers.
-                # Table cells cannot be reliably de-identified individually.
-                output["pdf_tables"]=[{"page":t["page"],"table":t["table"],"rows":[redact(" | ".join(row)) if privacy else " | ".join(row) for row in t["rows"]]} for t in tables]
+                from medluna.ui_review import review_table_rows
+                output["pdf_tables"]=[{"page":t["page"],"table":t["table"],"rows":review_table_rows(t["rows"],privacy)} for t in tables]
                 output["table_warnings"]=table_warnings
             output["quality"]=[p.quality for p in parsed.pages]
             output["warnings"]=parsed.warnings
