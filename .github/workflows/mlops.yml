@@ -1,0 +1,29 @@
+name: MLOps experiment verification
+on:
+  push:
+    paths:
+      - 'scripts/version_manifest.py'
+      - 'scripts/track_experiment.py'
+      - 'requirements-mlops.txt'
+      - '.github/workflows/mlops.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tracking:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-mlops.txt -r requirements.txt
+      - run: python -m scripts.version_manifest
+      - run: python -m scripts.benchmark_end_to_end
+      - run: python -m scripts.track_experiment
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-experiment
+          path: |
+            version-manifest.json
+            mlruns/
