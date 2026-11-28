@@ -16,6 +16,6 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install 'transformers>=4.48,<5' safetensors sentencepiece
+      - run: pip install 'transformers>=5.10,<6' safetensors sentencepiece
       - run: python -m scripts.download_rag
       - run: python -m scripts.benchmark_api_models
