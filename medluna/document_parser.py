@@ -1,44 +1,79 @@
+"""Safe, page-aware text extraction for PDFs and raster images."""
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+
 import fitz
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import pytesseract
+
+@dataclass
+class PageText:
+    page_number: int
+    text: str
+    method: str
 
 @dataclass
 class ExtractionResult:
     text: str
+    pages: list[PageText] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    @property
+    def page_count(self) -> int:
+        return len(self.pages)
+    @property
+    def ocr_pages(self) -> int:
+        return sum(page.method == "ocr" for page in self.pages)
 
-def extract_document_text(data: bytes, filename: str) -> ExtractionResult:
+def _ocr(image: Image.Image, language: str) -> str:
+    return pytesseract.image_to_string(image, lang=language, config="--psm 3")
+
+def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng") -> ExtractionResult:
     suffix = Path(filename).suffix.lower()
+    pages: list[PageText] = []
     warnings: list[str] = []
-    chunks: list[str] = []
+    if not data:
+        return ExtractionResult("", warnings=["The uploaded file is empty."])
     if suffix == ".pdf":
         try:
-            doc = fitz.open(stream=data, filetype="pdf")
-            for page_number, page in enumerate(doc, start=1):
-                page_text = page.get_text("text").strip()
-                if page_text:
-                    chunks.append(page_text)
-                else:
-                    try:
-                        pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
-                        image = Image.open(BytesIO(pix.tobytes("png")))
-                        chunks.append(pytesseract.image_to_string(image))
-                    except Exception as exc:
-                        warnings.append(f"Page {page_number}: OCR unavailable or failed ({type(exc).__name__}).")
-            doc.close()
+            with fitz.open(stream=data, filetype="pdf") as doc:
+                if doc.is_encrypted:
+                    return ExtractionResult("", warnings=["Encrypted PDFs are not supported."])
+                if len(doc) > 80:
+                    return ExtractionResult("", warnings=["PDF exceeds the 80-page prototype limit."])
+                for number, page in enumerate(doc, start=1):
+                    text = page.get_text("text").strip()
+                    method = "embedded text"
+                    if not text:
+                        try:
+                            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                            image = Image.open(BytesIO(pix.tobytes("png"))).convert("RGB")
+                            text = _ocr(image, ocr_language).strip()
+                            method = "ocr"
+                        except pytesseract.TesseractNotFoundError:
+                            warnings.append(f"Page {number}: Tesseract is not installed; scanned page was skipped.")
+                            method = "unavailable"
+                        except Exception as exc:
+                            warnings.append(f"Page {number}: OCR failed ({type(exc).__name__}).")
+                            method = "failed"
+                    pages.append(PageText(number, text, method))
         except Exception as exc:
-            return ExtractionResult("", [f"Could not read PDF: {type(exc).__name__}: {exc}"])
+            return ExtractionResult("", warnings=[f"PDF could not be opened ({type(exc).__name__}): {exc}"])
     elif suffix in {".png", ".jpg", ".jpeg"}:
         try:
-            chunks.append(pytesseract.image_to_string(Image.open(BytesIO(data))))
+            image = Image.open(BytesIO(data)).convert("RGB")
+            try:
+                text = _ocr(image, ocr_language).strip()
+                pages.append(PageText(1, text, "ocr"))
+            except pytesseract.TesseractNotFoundError:
+                warnings.append("Tesseract is not installed. Install the OCR engine to read image uploads.")
+        except (UnidentifiedImageError, OSError):
+            warnings.append("The uploaded image could not be decoded.")
         except Exception as exc:
-            warnings.append(f"Image OCR failed. Check Tesseract installation ({type(exc).__name__}).")
+            warnings.append(f"Image OCR failed ({type(exc).__name__}).")
     else:
-        warnings.append("Unsupported file type.")
-    text = "\n".join(part.strip() for part in chunks if part and part.strip())
-    if not text.strip():
-        warnings.append("No text was extracted. The file may be scanned, low quality, or unsupported.")
-    return ExtractionResult(text, warnings)
+        warnings.append("Unsupported file type. Upload PDF, PNG, JPG, or JPEG.")
+    combined = "\n\n".join(f"[Page {p.page_number}]\n{p.text}" for p in pages if p.text)
+    if not combined.strip():
+        warnings.append("No readable text was extracted. The file may be scanned, handwritten, blurred, or unsupported.")
+    return ExtractionResult(combined, pages, warnings)
