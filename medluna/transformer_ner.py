@@ -12,8 +12,8 @@ def load_ner(model_path: str):
     path = Path(model_path).expanduser().resolve()
     if not path.is_dir():
         raise ValueError("A local fine-tuned NER checkpoint is required.")
-    tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True, trust_remote_code=False)
-    model = AutoModelForTokenClassification.from_pretrained(str(path), local_files_only=True,
+    tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True, trust_remote_code=False)  # nosec B615 - existing local directory only; no Hub download
+    model = AutoModelForTokenClassification.from_pretrained(str(path), local_files_only=True,  # nosec B615 - existing local directory only; no Hub download
         trust_remote_code=False, use_safetensors=True)
     if all(str(label).startswith("LABEL_") for label in model.config.id2label.values()):
         raise ValueError("Checkpoint lacks meaningful entity labels.")
