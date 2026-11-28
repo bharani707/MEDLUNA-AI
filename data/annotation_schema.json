@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MEDLUNA document classification annotation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document_id",
+    "group_id",
+    "text",
+    "label"
+  ],
+  "properties": {
+    "document_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "group_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Pseudonymous grouping key only; never a direct patient identifier."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 20
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "laboratory_report",
+        "prescription",
+        "discharge_summary",
+        "clinical_note",
+        "referral_letter",
+        "unclassified"
+      ]
+    }
+  }
+}
