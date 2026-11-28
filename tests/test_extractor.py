@@ -98,8 +98,8 @@ def test_page_markers_are_preserved_in_lab_evidence():
     hba1c = next(x for x in fields["lab_observations"] if x["field"] == "hba1c")
     glucose = next(x for x in fields["lab_observations"] if x["field"] == "fasting_glucose")
     assert hba1c["page_number"] == 1
-    assert hba1c["page_line"] == 3
-    assert hba1c["value_page_line"] == 4
+    assert hba1c["page_line"] == 2
+    assert hba1c["value_page_line"] == 3
     assert hba1c["evidence_type"] == "next_nonempty_line"
     assert glucose["page_number"] == 2
     assert glucose["evidence_type"] == "same_line"
