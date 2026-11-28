@@ -1,0 +1,37 @@
+name: Verified local release artifact
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: medluna-ai
+      POSTGRES_PASSWORD: synthetic-ci-only
+      MEDLUNA_DATABASE_URL: postgresql+psycopg://medluna:synthetic-ci-only@db:5432/medluna
+      MEDLUNA_API_KEY: synthetic-ci-only-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx pymupdf
+      - run: docker compose up -d --build
+      - run: python -m scripts.deployment_smoke
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-ai-api
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - run: docker save medluna-ai-api | gzip > medluna-image.tar.gz
+      - run: sha256sum medluna-image.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-image
+          path: |
+            medluna-image.tar.gz
+            SHA256SUMS
+          retention-days: 1
+      - if: always()
+        run: docker compose down -v
