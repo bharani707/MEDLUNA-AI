@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - 'Dockerfile'
+      - 'Dockerfile.models'
+      - 'compose.models.yaml'
+      - 'compose.monitoring.yaml'
+      - 'monitoring/**'
       - '.dockerignore'
       - 'compose.yaml'
       - 'medluna/**'
@@ -23,6 +27,7 @@ jobs:
       POSTGRES_PASSWORD: synthetic-ci-only
       MEDLUNA_DATABASE_URL: postgresql+psycopg://medluna:synthetic-ci-only@db:5432/medluna
       MEDLUNA_API_KEY: synthetic-ci-only-key
+      GRAFANA_PASSWORD: synthetic-ci-only-grafana
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,7 +55,21 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: '1'
+      - run: |
+          docker compose -f compose.yaml -f compose.monitoring.yaml up -d prometheus grafana
+          for i in $(seq 1 30); do
+            if curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22medluna%22%7D' | python -c 'import json,sys; assert any(x["value"][1]=="1" for x in json.load(sys.stdin)["data"]["result"])'; then break; fi
+            test "$i" -lt 30
+            sleep 5
+          done
+          curl -fsS --retry 10 --retry-all-errors http://127.0.0.1:3000/api/health
+      - run: |
+          pip install huggingface_hub
+          python -m scripts.download_rag
+          chmod -R a+rX models
+          docker compose -f compose.yaml -f compose.models.yaml up -d --build --no-deps api
+          python -m scripts.deployment_smoke
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()
-        run: docker compose down -v
+        run: docker compose -f compose.yaml -f compose.monitoring.yaml down -v --remove-orphans
