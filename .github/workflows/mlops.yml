@@ -29,6 +29,10 @@ jobs:
           dvc init --no-scm
           dvc add evaluation/stage12_cases.json
           dvc status
+          sha256sum evaluation/stage12_cases.json > /tmp/dataset.sha256
+          rm evaluation/stage12_cases.json
+          dvc checkout evaluation/stage12_cases.json.dvc
+          sha256sum -c /tmp/dataset.sha256
           test -s evaluation/stage12_cases.json.dvc
       - uses: actions/upload-artifact@v4
         with:
@@ -36,5 +40,6 @@ jobs:
           path: |
             version-manifest.json
             mlruns/
+            mlartifacts/
             evaluation/stage12_cases.json.dvc
             mlflow-registry.sqlite3
