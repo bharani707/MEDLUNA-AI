@@ -25,6 +25,17 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
       - if: always()
+        run: |
+          python - <<'PY'
+          import json,collections
+          with open("scan.json") as f: report=json.load(f)
+          rows=[v for r in report.get("Results",[]) for v in r.get("Vulnerabilities",[])]
+          print("Severity totals:",dict(collections.Counter(v["Severity"] for v in rows)))
+          for v in rows:
+              if v.get("FixedVersion") or v["Severity"]=="CRITICAL":
+                  print(v["PkgName"],v["VulnerabilityID"],v["Severity"],v.get("InstalledVersion"),v.get("FixedVersion","not listed"))
+          PY
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: scan-${{ matrix.suite }}
