@@ -35,8 +35,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("Human review required. Extracted values may be incorrect.")).to_be_visible(timeout=120000)
     page.get_by_role("tab",name="Source & tables").click()
     expect(page.get_by_text("Original PDF page",exact=True)).to_be_visible()
-    page.get_by_label("Highlight evidence").click()
-    page.get_by_role("option").filter(has_text="Hemoglobin").first.click()
+    page.get_by_text("Page 1: Hemoglobin: 12 g/dL",exact=True).click()
     expect(page.get_by_text("Unique literal evidence match highlighted.")).to_be_visible()
     expect(page.get_by_label("Redacted source text")).to_have_value(__import__("re").compile("Hemoglobin"))
     with page.expect_download() as download:
