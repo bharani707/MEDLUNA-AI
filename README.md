@@ -99,9 +99,10 @@ This creates `ml/saved_models/random_forest.joblib` and a metrics JSON file. The
 
 ### 4. Optional 1D-CNN
 
-TensorFlow may require a compatible Python/platform setup and can be substantially larger to install.
+Install the optional TensorFlow dependency set first. TensorFlow may require a compatible Python/platform setup and is substantially larger to install.
 
 ```bash
+pip install -r requirements-cnn.txt
 python -m ml.train_cnn --dataset ml/data/processed/mitbih_beats.npz --epochs 30
 ```
 
