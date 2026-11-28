@@ -1,0 +1,21 @@
+name: Transformer feature comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/transformer-comparison.yml'
+      - 'scripts/compare_transformers.py'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers>=4.48,<5' 'safetensors>=0.4,<1'
+      - run: python scripts/compare_transformers.py
