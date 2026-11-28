@@ -4,6 +4,10 @@ from sqlalchemy.engine import URL
 from medluna.database import Repository
 from threading import BoundedSemaphore
 import secrets
+import jwt
+from medluna.security import read_token, valid_signature, suspicious_instruction
+from fastapi import Request
+from fastapi.responses import JSONResponse
 import uuid
 
 from datetime import datetime, timezone
@@ -22,12 +26,34 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
     managed=bool(database_url or os.getenv("MEDLUNA_DATABASE_URL"))
     def prepare():
         if not managed: repo.initialize()
-    def authorize(key=Depends(key_header)):
+    def authorize(request:Request,key=Depends(key_header)):
+        secret=os.getenv('MEDLUNA_JWT_SECRET')
+        if secret:
+            auth=request.headers.get('Authorization','')
+            try:
+                if not auth.startswith('Bearer '): raise ValueError('missing token')
+                role=read_token(auth[7:],secret)['role']
+            except (ValueError,jwt.PyJWTError): raise HTTPException(401,'Unauthorized')
+            allowed={'GET':{'reader','operator','admin'},'POST':{'operator','admin'},'DELETE':{'admin'}}
+            if role not in allowed.get(request.method,set()): raise HTTPException(403,'Forbidden')
+            return
         expected=api_key or os.getenv("MEDLUNA_API_KEY")
         if not expected:
             raise HTTPException(503,"API key not configured")
         if not key or not secrets.compare_digest(key.encode(),expected.encode()):
             raise HTTPException(401,"Unauthorized")
+    @app.middleware("http")
+    async def security_headers(request,call_next):
+        length=request.headers.get("content-length")
+        if length and (not length.isdecimal() or int(length)>MAX_BYTES+65536):
+            response=JSONResponse({"detail":"Request too large"},status_code=413)
+        else:
+            response=await call_next(request)
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["Cache-Control"]="no-store"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["X-Frame-Options"]="DENY"
+        return response
     @app.get("/health")
     def health():
         return {"status":"ok","scope":"academic prototype"}
@@ -41,6 +67,8 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
         data=file.file.read(MAX_BYTES+1)
         if not data: raise HTTPException(400,"Empty document")
         if len(data)>MAX_BYTES: raise HTTPException(413,"Document too large")
+        if not valid_signature(name,data): raise HTTPException(422,"Invalid file signature")
+        if suspicious_instruction(question): raise HTTPException(400,"Unsupported question")
         if not slots.acquire(blocking=False): raise HTTPException(429,"Processing capacity reached")
         try:
             result=Orchestrator().run(data,name,approved=True,question=question or None,interoperability=interoperability,claims=claims,encoder=encoder,generator=generator)
