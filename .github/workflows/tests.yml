@@ -21,3 +21,6 @@ jobs:
       - run: python scripts/train_classifier.py data/generated/synthetic_documents.jsonl --model-out /tmp/medluna-synthetic-model.joblib --report-out /tmp/medluna-synthetic-metrics.json
 
       - run: python -m scripts.benchmark_agents
+
+      - run: pip install 'fhir.resources>=8,<9'
+      - run: python -m scripts.benchmark_interoperability
