@@ -32,7 +32,7 @@ FREQUENCY_PATTERNS = [
     r"\b\d+\s*[-–]\s*\d+\s*[-–]\s*\d+\b",
     r"\bevery\s+\d+\s+hours?\b",
 ]
-DURATION_RE = re.compile(r"\b(?:for\s+)?\d+\s*(?:days?|weeks?|months?)\b", re.I)
+DURATION_RE = re.compile(r"\b(?:for\s+)?(?P<duration>\d+\s*(?:days?|weeks?|months?))\b", re.I)
 ROUTE_RE = re.compile(r"\b(oral|orally|by mouth|intravenous|IV|intramuscular|IM|topical|inhaled|inhalation|subcutaneous|SC)\b", re.I)
 
 def _find(pattern: str, text: str):
