@@ -25,3 +25,35 @@ def review_claim(record, *, approved=False):
     return {"status":"needs_review" if missing or issues else "basic_checks_passed",
             "missing_fields":missing,"issues":issues,"review_required":True,
             "notice":"Not eligibility, coverage, coding, payment or claim approval."}
+
+
+def document_claim(text, *, approved=False):
+    import re
+    if not approved: raise ValueError("approval_required")
+    labels={"claim id":"claim_id","patient id":"patient_id","provider id":"provider_id",
+            "service date":"service_date","currency":"currency","total":"total"}
+    record={"items":[]}
+    evidence=[]
+    conflicts=[]
+    page=1
+    for n,line in enumerate(text.splitlines(),1):
+        marker=re.fullmatch(r"\[Page (\d+)\]",line.strip())
+        if marker:
+            page=int(marker[1]); continue
+        m=re.fullmatch(r"\s*([^:]+):\s*(.+?)\s*",line)
+        if not m: continue
+        label,value=m[1].lower().strip(),m[2]
+        if label=="item amount":
+            record["items"].append({"amount":value})
+            key="items"
+        elif label in labels:
+            key=labels[label]
+            if key in record and record[key]!=value: conflicts.append(key)
+            else: record[key]=value
+        else: continue
+        evidence.append({"field":key,"page":page,"line":n})
+    review=review_claim(record,approved=True)
+    if conflicts:
+        review["issues"].append("conflicting_fields")
+        review["status"]="needs_review"
+    return {"record":record,"evidence":evidence,"review":review}
