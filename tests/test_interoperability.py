@@ -28,3 +28,16 @@ def test_claim():
 def test_bad_claim():
     r=review_claim({"total":"NaN","items":[{"amount":"1"}]},approved=True)
     assert "invalid_amount" in r["issues"] and "patient_id" in r["missing_fields"]
+
+
+@pytest.mark.parametrize("label,code",[("Asthma, unspecified","J45.9"),("Nonallergic asthma","J45.1"),("Emphysema, unspecified","J43.9")])
+def test_expanded_icd(label,code):
+    assert coding_candidates("Diagnosis: "+label)[0]["code"]==code
+    assert not coding_candidates("Diagnosis: Possible "+label)
+
+@pytest.mark.parametrize("field,unit,code",[("hba1c","%","4548-4"),("hdl_cholesterol","mg/dL","2085-9"),("triglycerides","mg/dL","2571-8")])
+def test_expanded_loinc(field,unit,code):
+    row={"field":field,"unit":unit,"value":"12","unit_inferred":False}
+    assert code in str(export_observations({"lab_observations":[row]},approved=True))
+    row["unit"]="unknown"
+    assert code not in str(export_observations({"lab_observations":[row]},approved=True))
