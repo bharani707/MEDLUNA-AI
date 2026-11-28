@@ -1,0 +1,62 @@
+[
+  {
+    "id": "challenge-1",
+    "label": "laboratory_report",
+    "text": "Specimen: venous blood\nHaemoglobin 11.8 g/dL"
+  },
+  {
+    "id": "challenge-2",
+    "label": "prescription",
+    "text": "Rx: capsule amoxicillin\nDosage as recorded"
+  },
+  {
+    "id": "challenge-3",
+    "label": "discharge_summary",
+    "text": "Hospital course completed\nDischarged on 14/09/2025"
+  },
+  {
+    "id": "challenge-4",
+    "label": "clinical_note",
+    "text": "Chief complaint: fatigue\nPhysical examination recorded"
+  },
+  {
+    "id": "challenge-5",
+    "label": "referral_letter",
+    "text": "Dear consultant\nKindly review this referral"
+  },
+  {
+    "id": "challenge-6",
+    "label": "unclassified",
+    "text": "Inventory of office furniture"
+  },
+  {
+    "id": "challenge-7",
+    "label": "laboratory_report",
+    "text": "Blood chemistry findings\nSerum creatinine 1.2 mg/dL"
+  },
+  {
+    "id": "challenge-8",
+    "label": "prescription",
+    "text": "Medication instructions\nMetformin 500 mg twice daily"
+  },
+  {
+    "id": "challenge-9",
+    "label": "discharge_summary",
+    "text": "End of inpatient stay\nFollow-up appointment arranged"
+  },
+  {
+    "id": "challenge-10",
+    "label": "clinical_note",
+    "text": "Visit narrative\nPatient reports tiredness"
+  },
+  {
+    "id": "challenge-11",
+    "label": "referral_letter",
+    "text": "Request for specialist opinion\nConsultation requested"
+  },
+  {
+    "id": "challenge-12",
+    "label": "unclassified",
+    "text": "Meeting agenda and budget discussion"
+  }
+]
