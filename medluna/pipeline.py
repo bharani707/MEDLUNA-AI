@@ -5,8 +5,9 @@ from medluna.extractor import extract_fields
 from medluna.validator import review_fields
 from medluna.summarizer import summarize_text
 from medluna.retrieval import retrieve_evidence
+from medluna.transformer_ner import extract_entities
 
-def process_document(data: bytes, filename: str, *, approved: bool = False) -> dict:
+def process_document(data: bytes, filename: str, *, approved: bool = False, ner_model_path: str | None = None) -> dict:
     if not approved:
         raise ValueError("Only synthetic or approved de-identified documents are permitted.")
     if len(data) > 20 * 1024 * 1024:
@@ -16,7 +17,7 @@ def process_document(data: bytes, filename: str, *, approved: bool = False) -> d
         return {"status": "extraction_failed", "warnings": parsed.warnings}
     fields = extract_fields(parsed.text)
     return {"status": "needs_human_review", "classification": classify_document_with_metadata(parsed.text),
-            "fields": fields, "quality": [p.quality for p in parsed.pages],
+            "fields": fields, "experimental_ner": extract_entities(parsed.text, ner_model_path), "quality": [p.quality for p in parsed.pages],
             "warnings": parsed.warnings, "review_flags": review_fields(fields),
             "summary": summarize_text(parsed.text),
             "notice": "Academic prototype; not for patient care."}
