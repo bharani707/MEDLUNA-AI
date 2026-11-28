@@ -1,58 +1,26 @@
-"""Small synthetic-corpus document classifier; demonstration only."""
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
+"""Explainable keyword baseline for document-type routing.
 
-_TRAINING = {
-    "laboratory_report": [
-        "complete blood count hemoglobin white blood cell platelet count reference range result",
-        "laboratory investigation glucose hba1c cholesterol creatinine specimen result",
-        "test report analyte observed value units biological reference interval",
-        "blood test pathology report serum level fasting glucose",
-    ],
-    "prescription": [
-        "prescription medicine tablet take twice daily dosage pharmacy",
-        "Rx medication dose route frequency duration refills",
-        "doctor prescribed capsule after food for five days",
-        "drug name strength instructions dispense pharmacy signature",
-    ],
-    "discharge_summary": [
-        "discharge summary admitted hospital diagnosis treatment course discharged advice",
-        "hospital admission discharge date condition at discharge follow up",
-        "patient was treated during stay and discharged with medications",
-        "final diagnosis procedures hospital course discharge instructions",
-    ],
-    "clinical_note": [
-        "clinical progress note chief complaint history examination assessment plan",
-        "patient reports symptoms physical examination clinical impression",
-        "SOAP note subjective objective assessment plan",
-        "follow up visit vital signs review of systems",
-    ],
-    "referral_letter": [
-        "referral letter referred to specialist for further evaluation",
-        "dear consultant please assess this patient and provide specialist opinion",
-        "refer patient to cardiology department for consultation",
-        "reason for referral specialist review attached clinical details",
-    ],
+This is deliberately not presented as a trained or clinically validated model.
+The score is a heuristic match score, not a calibrated probability.
+"""
+import re
+
+KEYWORDS = {
+    "laboratory_report": ["laboratory", "haemoglobin", "hemoglobin", "glucose", "hba1c", "reference range", "specimen", "platelet"],
+    "prescription": ["prescription", "rx", "tablet", "capsule", "dosage", "take once", "after food", "refill"],
+    "discharge_summary": ["discharge summary", "date of discharge", "hospital course", "discharged", "admission", "discharge advice"],
+    "clinical_note": ["chief complaint", "history of present illness", "physical examination", "assessment", "plan", "clinical note"],
+    "referral_letter": ["referral", "referred to", "dear consultant", "specialist opinion", "kindly review"],
 }
 
-def _build_pipeline():
-    texts, labels = [], []
-    for label, examples in _TRAINING.items():
-        texts.extend(examples)
-        labels.extend([label] * len(examples))
-    model = Pipeline([
-        ("tfidf", TfidfVectorizer(ngram_range=(1, 2), lowercase=True, sublinear_tf=True)),
-        ("classifier", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)),
-    ])
-    model.fit(texts, labels)
-    return model
-
-_MODEL = _build_pipeline()
-
 def classify_document(text: str) -> tuple[str, float]:
-    if not text.strip():
+    if not text or not text.strip():
         return "unknown", 0.0
-    probabilities = _MODEL.predict_proba([text])[0]
-    index = int(probabilities.argmax())
-    return str(_MODEL.classes_[index]), float(probabilities[index])
+    lowered = re.sub(r"\s+", " ", text.lower())
+    scores = {label: sum(1 for term in terms if term in lowered) for label, terms in KEYWORDS.items()}
+    label, score = max(scores.items(), key=lambda item: item[1])
+    if score == 0:
+        return "unclassified", 0.0
+    # A routing heuristic only; deliberately cap and label as a non-probabilistic score.
+    total = sum(scores.values())
+    return label, round(score / max(total, 1), 3)
