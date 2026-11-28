@@ -26,7 +26,9 @@ jobs:
           e=load_encoder("models/embedding")
           g=load_generator("models/generator")
           assert e(["synthetic text"]).shape == (1,384)
-          assert g("Copy the word blue.").strip()
+          generated = g("Answer the question using the context. Context: The sky is blue. Question: What color is the sky?")
+          print("Generator smoke output:", repr(generated))
+          assert generated.strip(), "Generator returned empty decoded text"
           r=answer("[Page 2]\nHemoglobin result: 12 g/dL.","What is the hemoglobin result?",approved=True,encoder=e,generator=g)
           assert r["sources"] and r["sources"][0]["page"]==2, r
           assert r["answer"] is None or r["answer"] in r["sources"][0]["text"]
