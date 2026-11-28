@@ -16,3 +16,6 @@ jobs:
       - run: python -m compileall -q app.py medluna scripts
       - run: python -m pytest -q
       - run: python scripts/evaluate_baseline.py evaluation/synthetic_cases.json
+      - run: python scripts/generate_synthetic_corpus.py
+      - run: python scripts/validate_dataset.py data/generated/synthetic_documents.jsonl
+      - run: python scripts/train_classifier.py data/generated/synthetic_documents.jsonl --model-out /tmp/medluna-synthetic-model.joblib --report-out /tmp/medluna-synthetic-metrics.json
