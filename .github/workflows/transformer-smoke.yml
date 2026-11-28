@@ -31,3 +31,5 @@ jobs:
               assert text[entity["start"]:entity["end"]] == entity["text"]
           print(result)
           PY
+
+      - run: python -m scripts.benchmark_ner --model models/biomedical-ner --dataset evaluation/ner_synthetic.json
