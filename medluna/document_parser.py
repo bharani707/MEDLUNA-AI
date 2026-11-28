@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 from PIL import Image, UnidentifiedImageError
 import pytesseract
 from medluna.document_quality import assess_page
@@ -32,7 +32,7 @@ class ExtractionResult:
         return sum(page.method == "ocr" for page in self.pages)
 
 def _ocr(image: Image.Image, language: str) -> str:
-    return pytesseract.image_to_string(image, lang=language, config="--psm 3")
+    return pytesseract.image_to_string(image, lang=language, config="--psm 3", timeout=15)
 
 def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng") -> ExtractionResult:
     suffix = Path(filename).suffix.lower()
@@ -53,6 +53,8 @@ def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng")
                     method = "embedded text"
                     if not text:
                         try:
+                            if page.rect.width * page.rect.height * 4 > 16000000 or max(page.rect.width,page.rect.height)>8000:
+                                raise ValueError("render limit")
                             pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                             image = Image.open(BytesIO(pix.tobytes("png"))).convert("RGB")
                             text = _ocr(image, ocr_language).strip()
@@ -65,10 +67,13 @@ def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng")
                             method = "failed"
                     pages.append(PageText(number, text, method, blocks if method == "embedded text" else []))
         except Exception as exc:
-            return ExtractionResult("", warnings=[f"PDF could not be opened ({type(exc).__name__}): {exc}"])
+            return ExtractionResult("", warnings=[f"PDF could not be opened ({type(exc).__name__})"])
     elif suffix in {".png", ".jpg", ".jpeg"}:
         try:
-            image = Image.open(BytesIO(data)).convert("RGB")
+            with Image.open(BytesIO(data)) as source:
+                if source.width*source.height>16000000 or max(source.size)>16000:
+                    return ExtractionResult("",warnings=["Image exceeds pixel limit."])
+                image=source.convert("RGB")
             try:
                 text = _ocr(image, ocr_language).strip()
                 pages.append(PageText(1, text, "ocr"))
