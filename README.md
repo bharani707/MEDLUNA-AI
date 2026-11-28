@@ -96,11 +96,14 @@ tests/
 requirements.txt
 ```
 
-## Run tests
+## Run tests and baseline evaluation
 
 ```bash
 pytest -q
+python scripts/evaluate_baseline.py evaluation/synthetic_cases.json
 ```
+
+The included evaluation cases are synthetic smoke tests only. See [evaluation/README.md](evaluation/README.md) for the annotation format and the requirements for a meaningful, approved evaluation dataset.
 
 GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
