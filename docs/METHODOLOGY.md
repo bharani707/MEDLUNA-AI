@@ -19,18 +19,23 @@ Initial lab vocabulary: hemoglobin, glucose, HbA1c, total/HDL/LDL cholesterol, t
 ## 4. Evaluation plan
 Create an appropriately licensed, consented or properly de-identified corpus. Annotate document categories, fields, units, and evidence spans. Split at patient/document level before any model fitting. Report per-class precision/recall/F1, macro-F1, field-level precision/recall, evidence-span accuracy, OCR character/word error rates, and failure rates. Keep a locked test set and publish the annotation guide. The current keyword router has no benchmarked accuracy; do not report its heuristic score as model confidence.
 
-## 5. Roadmap
+## 5. Experimental supervised classifier pipeline
+A separate optional training script uses TF-IDF word/bi-gram features and logistic regression for document-type classification. It validates a local JSONL annotation file and uses GroupShuffleSplit with a stable pseudonymous group key to avoid group leakage between training and holdout partitions. It refuses insufficient class/group coverage. No trained artifact is committed because the repository contains only synthetic smoke-test examples, not a representative approved corpus. See docs/DATASET_ANNOTATION_GUIDE.md.
+
+## 6. Roadmap
 - [x] Replace ECG code and metadata with MEDLUNA identity
 - [x] PDF/image ingestion with OCR fallback
 - [x] Evidence-linked laboratory extraction baseline
 - [x] Document routing and section detection
 - [x] Human-review dashboard and JSON export
-- [x] Basic data-quality flags and tests\n- [x] Structured medication extraction and regression tests
+- [x] Basic data-quality flags and tests
+- [x] Structured medication extraction and regression tests
 - [x] Best-effort digital PDF table extraction (scanned-table reconstruction remains open)
-- [x] Limited evidence-linked medication attribute extraction baseline\n- [ ] Broader medication NER with a validated vocabulary and annotated evaluation
-- [ ] Annotated evaluation dataset and reproducible benchmark
+- [x] Limited evidence-linked medication attribute extraction baseline
+- [ ] Broader medication NER with a validated vocabulary and annotated evaluation
+- [x] Annotation schema, local dataset validator, and group-aware ML training pipeline\n- [ ] Approved annotated evaluation dataset and reproducible benchmark
 - [ ] Optional transformer-based document understanding
 - [ ] Authentication, encryption, access control, audit trails, retention/deletion controls before real-data deployment
 
-## 6. Privacy, security, and clinical boundary
+## 7. Privacy, security, and clinical boundary
 No real patient data is included. Do not upload identifiable health information to public demos or commit it to Git. A production healthcare system would require threat modelling, secure storage, encryption, access control, audit logs, retention/deletion policies, institutional review, legal/regulatory assessment, and clinical validation. Extracted content may be incorrect or incomplete and must not be used for diagnosis, treatment, triage, emergency routing, or other patient-care decisions.
