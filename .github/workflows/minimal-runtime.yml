@@ -29,5 +29,32 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: '1'
+      - run: |
+          docker save medluna-minimal | gzip > medluna-minimal.tar.gz
+          sha256sum medluna-minimal.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          docker load -i medluna-minimal.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-minimal-image
+          path: |
+            medluna-minimal.tar.gz
+            SHA256SUMS
+          retention-days: 1
+      - run: |
+          docker rm -f candidate
+          docker tag medluna-minimal medluna-ai-api
+          docker build -f Dockerfile.models -t medluna-ubuntu-models .
+          pip install huggingface_hub
+          python -m scripts.download_rag
+          chmod -R a+rX models
+          docker run -d --name candidate -p 127.0.0.1:8000:8000 -e MEDLUNA_API_KEY -e MEDLUNA_ENCODER_PATH=/models/embedding -e MEDLUNA_GENERATOR_PATH=/models/generator -v "$PWD/models:/models:ro" medluna-ubuntu-models
+          EXPECT_MODEL=1 python -m scripts.deployment_smoke
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-ubuntu-models
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '1'
       - if: always()
         run: docker logs candidate || true
