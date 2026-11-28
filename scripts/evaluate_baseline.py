@@ -5,7 +5,11 @@ not clinical validation or evidence of real-world accuracy.
 """
 import argparse
 import json
+import sys
 from pathlib import Path
+
+# Make the repository package importable when this file is run as a script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from medluna.classifier import classify_document
 from medluna.extractor import extract_fields
