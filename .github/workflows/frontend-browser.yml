@@ -9,7 +9,13 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        auth: [key, jwt]
     env:
+      MEDLUNA_JWT_SECRET: ${{ matrix.auth == 'jwt' && 'synthetic-browser-ci-secret-at-least-32-bytes' || '' }}
+      MEDLUNA_ALLOW_REGISTRATION: '1'
       MEDLUNA_API_KEY: synthetic-ci-only-key
       MEDLUNA_DB: /tmp/medluna-browser.sqlite3
     steps:
