@@ -24,3 +24,5 @@ jobs:
 
       - run: pip install 'fhir.resources>=8,<9'
       - run: python -m scripts.benchmark_interoperability
+
+      - run: python -m scripts.benchmark_api
