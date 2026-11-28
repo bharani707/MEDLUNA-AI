@@ -41,13 +41,13 @@ def _find(pattern: str, text: str):
 
 def _lab_observations(text: str) -> list[dict]:
     observations = []
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = [(line_number, line.strip()) for line_number, line in enumerate(text.splitlines(), start=1) if line.strip()]
     number_re = re.compile(
         r"(?P<value>[-+]?\d+(?:[.,]\d+)?)\s*(?P<unit>mg/dl|g/dl|g/l|mmol/l|%|10\^?3/?(?:µl|ul|cumm)|10\^?6/?(?:µl|ul))?",
         re.I,
     )
     for field, (label_pattern, default_unit) in LAB_PATTERNS.items():
-        for index, line in enumerate(lines):
+        for index, (line_number, line) in enumerate(lines):
             label_match = re.search(label_pattern, line, re.I)
             if not label_match:
                 continue
@@ -55,7 +55,7 @@ def _lab_observations(text: str) -> list[dict]:
             match = number_re.search(remainder)
             evidence_lines = [line]
             if not match and index + 1 < len(lines):
-                next_line = lines[index + 1]
+                next_line_number, next_line = lines[index + 1]
                 match = number_re.search(next_line)
                 if match:
                     evidence_lines.append(next_line)
@@ -65,8 +65,8 @@ def _lab_observations(text: str) -> list[dict]:
                     "value": match.group("value").replace(",", "."),
                     "unit": match.group("unit") or default_unit,
                     "source": " | ".join(evidence_lines)[:320],
-                    "line": index + 1,
-                    "value_line": index + 1 if len(evidence_lines) == 1 else index + 2,
+                    "line": line_number,
+                    "value_line": line_number if len(evidence_lines) == 1 else next_line_number,
                 })
                 break
     return observations
