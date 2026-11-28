@@ -1,137 +1,118 @@
-import json
+"""Local, human-review-first MEDLUNA workspace."""
 import os
-import pandas as pd
+import json
+import httpx
 import streamlit as st
 
-from medluna.document_parser import extract_document_text, extract_pdf_tables
-from medluna.classifier import classify_document_with_metadata
-from medluna.extractor import extract_fields, extract_sections
-from medluna.validator import review_fields
-from medluna.summarizer import summarize_text
+st.set_page_config(page_title="MEDLUNA AI", page_icon="✚", layout="wide")
+st.markdown("""<style>
+[data-testid="stAppViewContainer"] .block-container {max-width: 1200px; padding-top: 2rem;}
+[data-testid="stMetric"] {border: 1px solid #94a3b855; border-radius: 12px; padding: 16px;}
+</style>""", unsafe_allow_html=True)
+BASE=os.getenv("MEDLUNA_API_URL","http://127.0.0.1:8000").rstrip("/")
+for key,default in {"token":"","result":None,"upload_epoch":0}.items():
+    if key not in st.session_state: st.session_state[key]=default
 
-st.set_page_config(page_title="MEDLUNA AI", page_icon="🩺", layout="wide")
-st.title("MEDLUNA AI")
-st.caption("Medical document intelligence · Human-review-first research prototype")
-st.warning(
-    "Educational prototype only — not a medical device or clinical decision-support system. "
-    "Do not use for diagnosis, treatment, triage, or emergency decisions. "
-    "Use synthetic or properly de-identified documents only."
-)
+def request(method,path,**kwargs):
+    headers={"Authorization":"Bearer "+st.session_state.token} if st.session_state.token else {"X-API-Key":os.getenv("MEDLUNA_API_KEY","")}
+    try:
+        with httpx.Client(base_url=BASE,timeout=120,follow_redirects=False,trust_env=False) as client:
+            response=client.request(method,path,headers=headers,**kwargs)
+        if response.is_success: return response.json()
+        st.error({401:"Authentication required or expired.",403:"Access denied.",413:"Document exceeds the size limit.",422:"Document could not be processed.",429:"Service busy or rate limited. Try later."}.get(response.status_code,"Request unsuccessful. Check input and service configuration."))
+    except (httpx.HTTPError,ValueError):
+        st.error("Backend unavailable or returned an invalid response.")
+    return None
 
-MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
-uploaded = st.file_uploader("Upload a medical document", type=["pdf", "png", "jpg", "jpeg"], help=f"Maximum file size: {MAX_MB} MB")
-st.caption("Supported: text-based PDFs, scanned PDFs (with local Tesseract), PNG and JPEG images.")
-
-if uploaded:
-    if uploaded.size > MAX_MB * 1024 * 1024:
-        st.error(f"File exceeds the {MAX_MB} MB upload limit.")
-        st.stop()
-    with st.spinner("Extracting document text..."):
-        result = extract_document_text(uploaded.getvalue(), uploaded.name, os.getenv("OCR_LANGUAGE", "eng"))
-    if not result.text.strip():
-        st.error("No readable text was extracted.")
-        for warning in result.warnings:
-            st.write(f"- {warning}")
-        st.stop()
-
-    pdf_tables, table_warnings = extract_pdf_tables(uploaded.getvalue()) if uploaded.name.lower().endswith('.pdf') else ([], [])
-    result.warnings.extend(table_warnings)
-    classification = classify_document_with_metadata(result.text)
-    category = classification["label"]
-    routing_score = classification["score"]
-    fields = extract_fields(result.text)
-    sections = extract_sections(result.text)
-    flags = review_fields(fields)
-    summary = summarize_text(result.text)
-
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Pages processed", result.page_count)
-    m2.metric("OCR pages", result.ocr_pages)
-    m3.metric("Document type", category.replace("_", " ").title())
-    m4.metric("Lab values found", len(fields["lab_observations"]))
-    st.caption(f"Routing method: {classification['method'].replace('_', ' ')} · score: {routing_score:.0%}. {classification['note']}")
-
-    tab_overview, tab_fields, tab_tables, tab_sections, tab_source = st.tabs(["Overview", "Extracted data", "PDF tables", "Document sections", "Source text"])
-    with tab_overview:
-        st.subheader("Document overview")
-        st.write(summary or "No concise overview could be generated.")
-        st.caption("Extractive text selection only; it does not infer diagnoses or generate medical advice.")
-        if flags:
-            st.subheader("Data-quality review")
-            for flag in flags:
-                st.warning(flag)
-        if result.warnings:
-            st.subheader("Extraction diagnostics")
-            for warning in result.warnings:
-                st.info(warning)
-
-    with tab_fields:
-        st.subheader("Laboratory observations")
-        observations = fields["lab_observations"]
-        if observations:
-            st.dataframe(pd.DataFrame(observations), use_container_width=True, hide_index=True)
-        else:
-            st.info("No supported laboratory values were detected.")
-        st.subheader("Medication details (limited vocabulary)")
-        medication_rows = fields["medication_extractions"]
-        if medication_rows:
-            st.dataframe(pd.DataFrame(medication_rows), use_container_width=True, hide_index=True)
-        else:
-            st.info("No medicines from the prototype's limited vocabulary were detected. This is not proof that the document contains no medication.")
-        st.subheader("Other extracted fields")
-        other = {k: v for k, v in fields.items() if k not in {"lab_observations", "medication_extractions"}}
-        st.json(other)
-        evidence_rows = []
-        for field_name, item in fields.get("field_evidence", {}).items():
-            evidence_rows.append({
-                "field": field_name,
-                "value": item["value"],
-                "source evidence": item["source"],
-                "page": item.get("page_number"),
-                "page line": item.get("page_line"),
-                "global line": item.get("line"),
-                "review": item.get("review_status"),
-            })
-        if evidence_rows:
-            st.subheader("Evidence trace for extracted fields")
-            st.dataframe(pd.DataFrame(evidence_rows), use_container_width=True, hide_index=True)
-        export_payload = {
-            "document_name": uploaded.name,
-            "document_type": category,
-            "document_type_routing_score": routing_score,
-            "document_type_routing_method": classification["method"],
-            "document_type_routing_note": classification["note"],
-            "fields": fields,
-            "sections": sections,
-            "pdf_tables": pdf_tables,
-            "review_flags": flags,
-            "safety_note": "Unverified research extraction; not for clinical decisions."
-        }
-        st.download_button("Download structured JSON", json.dumps(export_payload, indent=2, ensure_ascii=False), file_name="medluna_extraction.json", mime="application/json")
-
-    with tab_tables:
-        st.caption("Best-effort digital PDF table detection. Scanned-image table reconstruction is not supported yet.")
-        if pdf_tables:
-            for item in pdf_tables:
-                st.markdown(f"**Page {item['page']} · Table {item['table']}**")
-                width = max((len(row) for row in item["rows"]), default=0)
-                normalized = [row + [""] * (width - len(row)) for row in item["rows"]]
-                st.dataframe(pd.DataFrame(normalized), use_container_width=True, hide_index=True)
-        else:
-            st.info("No digital PDF tables were detected.")
-
-    with tab_sections:
-        if sections:
-            for name, content in sections.items():
-                with st.expander(name.replace("_", " ").title(), expanded=True):
-                    st.write(content)
-        else:
-            st.info("No supported section headings were detected. View source text to review the document.")
-
-    with tab_source:
-        st.text_area("Extracted text (verify against the original document)", result.text, height=420)
-        st.caption("Page markers are retained where text was extracted.")
+with st.sidebar:
+    st.title("MEDLUNA AI")
+    st.caption("DOCUMENT INTELLIGENCE / RESEARCH")
+    page=st.radio("Workspace",["Overview","Analyze document","Document history","Privacy & access"])
+    if st.button("Clear session / sign out"):
+        st.session_state.token=""
+        st.session_state.result=None
+        st.session_state.upload_epoch+=1
+        st.rerun()
+    st.caption("Local academic prototype")
+st.warning("Synthetic or approved de-identified documents only. Not for diagnosis, treatment, triage or patient care.")
+if page=="Overview":
+    st.title("Medical document intelligence")
+    st.write("Turn approved documents into structured, traceable research data.")
+    cols=st.columns(3)
+    for col,label,value in zip(cols,["Document intake","Evidence","Human review"],["PDF / Image","Page & line","Required"]):
+        col.metric(label,value)
+    if st.button("Check backend connection"):
+        if request("GET","/health"): st.success("Backend reachable")
+    st.info("Open Analyze document to begin. Results remain in the active session; history stores metadata only.")
+elif page=="Privacy & access":
+    st.title("Privacy & access")
+    st.write("Use a local API key configured by the operator, or sign in to a JWT-enabled backend.")
+    with st.form("login",clear_on_submit=True):
+        username=st.text_input("Username")
+        password=st.text_input("Password",type="password")
+        if st.form_submit_button("Sign in"):
+            result=request("POST","/v1/auth/login",data={"username":username,"password":password})
+            if result and result.get("access_token"):
+                st.session_state.token=result["access_token"]
+                st.session_state.result=None
+                st.session_state.upload_epoch+=1
+                st.success("Signed in")
+    st.caption("Redaction is heuristic, not guaranteed de-identification. Do not upload identifiable records.")
+elif page=="Document history":
+    st.title("Document history")
+    if st.button("Load metadata"):
+        rows=request("GET","/v1/documents")
+        if rows is not None:
+            st.dataframe(rows,hide_index=True)
+    st.caption("Original documents and extraction results are not retrievable from metadata history.")
 else:
-    st.info("Upload a document to start. MEDLUNA AI will extract text, identify a likely document category, find selected fields, and present evidence for human verification.")
-    st.markdown("**Initial supported categories:** laboratory report · prescription · discharge summary · clinical note · referral letter")
-    st.markdown("**Privacy:** files are processed in the active app session and are not intentionally written to disk by this prototype. Avoid uploading identifiable records to public or shared deployments.")
+    st.title("Analyze document")
+    with st.form("intake"):
+        upload=st.file_uploader("Approved document",type=["pdf","png","jpg","jpeg"],key="upload_"+str(st.session_state.upload_epoch))
+        approved=st.checkbox("I confirm this is synthetic or approved de-identified data.")
+        question=st.text_input("Optional evidence question",max_chars=500)
+        c1,c2=st.columns(2)
+        interoperability=c1.checkbox("FHIR research export")
+        claims=c2.checkbox("Claim consistency checks")
+        submit=st.form_submit_button("Analyze document",type="primary")
+    if submit:
+        st.session_state.result=None
+        if not approved or upload is None:
+            st.error("Select a document and confirm approval.")
+        elif not 0<upload.size<=20*1024*1024:
+            st.error("Select a nonempty document up to 20 MiB.")
+        else:
+            with st.spinner("Processing approved document..."):
+                st.session_state.result=request("POST","/v1/documents",files={"file":("document."+upload.name.rsplit(".",1)[-1].lower(),upload.getvalue())},data={"approved":"true","question":question,"interoperability":str(interoperability).lower(),"claims":str(claims).lower()})
+    if st.session_state.result:
+        payload=st.session_state.result
+        result=payload["result"]
+        fields=result.get("fields",{})
+        st.warning("Human review required. Extracted values may be incorrect.")
+        c1,c2,c3=st.columns(3)
+        c1.metric("Document category",result.get("classification",{}).get("label","Unknown").replace("_"," ").title())
+        c2.metric("Lab observations",len(fields.get("lab_observations",[])))
+        c3.metric("Medication mentions",len(fields.get("medication_extractions",[])))
+        overview,data,evidence,qa,trace,exchange=st.tabs(["Review","Extracted data","Evidence","Question answering","Processing timeline","FHIR / claims"])
+        with overview:
+            st.json(result.get("classification",{}))
+            for flag in result.get("review_flags",[]): st.warning(str(flag))
+            st.json(result.get("quality",[]))
+            for warning in result.get("warnings",[]): st.info(str(warning))
+        with data:
+            for label,key in [("Laboratory observations","lab_observations"),("Medication details","medication_extractions")]:
+                st.subheader(label)
+                st.dataframe(fields.get(key,[]),hide_index=True)
+            st.json({k:v for k,v in fields.items() if k not in {"lab_observations","medication_extractions","field_evidence"}})
+        with evidence:
+            st.json(fields.get("field_evidence",{}))
+        with qa:
+            st.caption("Evidence only or constrained extractive candidate; verify against original.")
+            st.json(result.get("qa",{"status":"No answer available"}))
+        with trace:
+            st.dataframe(result.get("trace",[]),hide_index=True)
+        with exchange:
+            st.caption("Illustrative research interoperability and claim checks, not certified coding or adjudication.")
+            st.json(result.get("interoperability",{}))
+            st.json(result.get("claims",{}))
+        st.download_button("Export unverified JSON",json.dumps(payload,indent=2),file_name="medluna-review.json",mime="application/json")
