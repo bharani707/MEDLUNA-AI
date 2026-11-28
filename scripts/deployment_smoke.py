@@ -20,6 +20,11 @@ def main():
         assert r.status_code==200,r.status_code
         result=r.json()
         assert result["result"]["review_required"]
+        if os.getenv("EXPECT_MODEL")=="1":
+            qa=result["result"]["qa"]
+            assert qa["status"] in ("evidence_only","extractive_candidate"),qa
+            assert any("similarity" in s for s in qa["sources"]),qa
+            print(json.dumps({"semantic_inference":qa["status"],"sources":len(qa["sources"])}))
         ident=result["id"]
         assert c.get("/v1/documents/"+ident,headers=h).status_code==200
         assert c.delete("/v1/documents/"+ident,headers=h).status_code==200
