@@ -43,3 +43,6 @@ reports/document_classifier_metrics.json
 
 # Generated synthetic corpora are reproducible and should remain local
  data/generated/
+
+*.sqlite3
+*.sqlite3-*
