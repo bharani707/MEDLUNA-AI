@@ -1,4 +1,4 @@
-"""Basic extraction-quality checks, not clinical reference-range interpretation."""
+"""Data-quality checks only; no clinical reference-range interpretation."""
 
 def review_fields(fields: dict) -> list[str]:
     flags = []
@@ -6,21 +6,23 @@ def review_fields(fields: dict) -> list[str]:
     if age is not None:
         try:
             if not 0 <= int(age) <= 120:
-                flags.append("Age value is outside the prototype's basic plausibility check; verify it against the source.")
-        except ValueError:
-            flags.append("Age could not be parsed as an integer; verify the source.")
-    for key in ("hemoglobin", "glucose", "hba1c", "total_cholesterol"):
-        raw = fields.get(key)
-        if raw is not None:
-            try:
-                value = float(raw)
-                if value < 0:
-                    flags.append(f"{key.replace('_', ' ').title()} is negative; check OCR and source formatting.")
-            except ValueError:
-                flags.append(f"{key.replace('_', ' ').title()} could not be parsed as a number.")
+                flags.append("Age is outside the prototype's basic plausibility check. Verify the source.")
+        except (ValueError, TypeError):
+            flags.append("Age could not be parsed as an integer. Verify the source.")
+    for item in fields.get("lab_observations", []):
+        try:
+            if float(item["value"]) < 0:
+                flags.append(f"{item['field'].replace('_', ' ').title()} has a negative extracted value. Check OCR and source.")
+        except (ValueError, TypeError, KeyError):
+            flags.append("A laboratory value could not be parsed. Verify the source.")
+        if not item.get("source"):
+            flags.append(f"{item.get('field', 'A field')} has no source evidence attached.")
     bp = fields.get("blood_pressure")
-    if bp and "/" not in bp:
-        flags.append("Blood pressure format could not be verified.")
-    if not flags:
-        flags.append("No basic parsing or plausibility flags were triggered. This does not mean the result is medically normal.")
-    return flags
+    if bp:
+        try:
+            systolic, diastolic = [int(x.strip()) for x in bp.split("/")]
+            if not (40 <= systolic <= 300 and 20 <= diastolic <= 200):
+                flags.append("Blood pressure format/value triggered a basic parsing check. Verify the source.")
+        except (ValueError, TypeError):
+            flags.append("Blood pressure could not be parsed. Verify the source.")
+    return flags or ["No basic data-quality flags were triggered. This does not mean the values are medically normal or correct."]
