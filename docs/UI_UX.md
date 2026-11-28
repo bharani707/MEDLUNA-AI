@@ -15,3 +15,6 @@ Run 46159207833 passed 109 tests, one warning, 4.48 seconds, including evidence 
 
 ## Final acceptance checkpoint
 Run 46159421780 (ad5f7f2) failed both browser jobs only at the immediate mobile button count assertion (line 64). Earlier second-source, reported_value_changed, history, session clearing, mobile heading and horizontal-overflow assertions passed in both modes. This confirms the comparison fixture correction. Commit ad4fd35 adds browser evidence selection, JWT signed-out metadata rejection and auto-retrying mobile button visibility plus keyboard focus/activation assertions. Run 46159520413 queued at inspection; no successful final acceptance claimed. JWT logout clears the UI session, not server-side token revocation; shared-key mode remains operator-authenticated. Basic mobile checks are not WCAG certification. Stage 14 remains open.
+
+## Evidence selection browser failure
+Run 46159520413 completed with both JWT and key jobs failing at line 39: evidence option locator timed out after 30 seconds. Replaced popup selection with visible radio choices scoped to document ID (616b705), and updated browser assertion to select the exact synthetic evidence label (75b6dd1). The highlight success assertion remains mandatory. Rerun required; no closure claimed.
