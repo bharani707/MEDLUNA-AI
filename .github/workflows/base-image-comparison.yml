@@ -1,0 +1,31 @@
+name: Base image security comparison
+on:
+  push:
+    paths:
+      - '.github/workflows/base-image-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [bookworm, trixie]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --pull --build-arg PYTHON_BASE=python:3.11-slim-${{ matrix.suite }} -t medluna-candidate .
+      - run: docker run --rm medluna-candidate python -c 'import medluna.api; import pymupdf; import pytesseract; print(pytesseract.get_tesseract_version())'
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-candidate
+          format: json
+          output: scan.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-${{ matrix.suite }}
+          path: scan.json
