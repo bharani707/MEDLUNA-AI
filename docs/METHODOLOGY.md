@@ -7,11 +7,11 @@ MEDLUNA AI demonstrates medical-document intelligence: converting PDF and scanne
 1. **Input validation:** accept PDF, PNG, JPG, JPEG; enforce a configurable upload-size limit.
 2. **Document parsing:** use PyMuPDF for embedded PDF text. Pages without text are rendered and passed to Tesseract OCR when installed. Image files use the same OCR path.
 3. **Document routing:** transparent keyword scoring proposes one of five document categories. The score is a heuristic match score, not a calibrated probability.
-4. **Entity and field extraction:** conservative patterns identify selected laboratory observations, age, document date, blood pressure, medication mentions, and patient-identifier presence. Lab observations retain a source-line snippet.
+4. **Entity and field extraction:** conservative patterns identify selected laboratory observations, age, document date, blood pressure, medication mentions, and patient-identifier presence. Lab observations retain evidence snippets and line references, including a value placed on the immediately following non-empty line. A small fixed medication vocabulary extracts visible strength, dose, frequency, route, and duration when present on the same line; absent attributes remain null.
 5. **Section extraction:** identify common headings such as history, diagnosis, investigations, treatment, and follow-up.
 6. **Quality checks:** flag parse failures and basic formatting issues. No disease classification or clinical reference-range interpretation is performed.
 7. **Overview:** select relevant source sentences; no generative clinical interpretation is produced.
-8. **Review and export:** display source text, extracted fields, section content, diagnostics, and a JSON export.
+8. **Review and export:** display source text, extracted fields, medication details, PDF tables where supported, section content, diagnostics, and a JSON export.
 
 ## 3. Current extraction scope
 Initial lab vocabulary: hemoglobin, glucose, HbA1c, total/HDL/LDL cholesterol, triglycerides, creatinine, urea, platelet count, WBC count, and RBC count. Medication detection uses a small fixed vocabulary and will miss many drugs. OCR and layout variations can produce false or missed matches. Units are captured when recognizable; otherwise a default label may be displayed and must be checked against the source.
@@ -25,9 +25,9 @@ Create an appropriately licensed, consented or properly de-identified corpus. An
 - [x] Evidence-linked laboratory extraction baseline
 - [x] Document routing and section detection
 - [x] Human-review dashboard and JSON export
-- [x] Basic data-quality flags and tests
-- [ ] Layout-aware table extraction
-- [ ] More comprehensive medication NER with a validated vocabulary
+- [x] Basic data-quality flags and tests\n- [x] Structured medication extraction and regression tests
+- [x] Best-effort digital PDF table extraction (scanned-table reconstruction remains open)
+- [x] Limited evidence-linked medication attribute extraction baseline\n- [ ] Broader medication NER with a validated vocabulary and annotated evaluation
 - [ ] Annotated evaluation dataset and reproducible benchmark
 - [ ] Optional transformer-based document understanding
 - [ ] Authentication, encryption, access control, audit trails, retention/deletion controls before real-data deployment
