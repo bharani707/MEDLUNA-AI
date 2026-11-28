@@ -114,14 +114,15 @@ def _medication_extractions(text: str) -> list[dict]:
     results = []
     for item in _source_lines(text):
         line = item["text"]
-        for name in MEDICATIONS:
-            if not re.search(rf"\b{re.escape(name)}\b", line, re.I):
-                continue
-            strength = STRENGTH_RE.search(line)
-            dose = DOSE_RE.search(line)
-            frequency = next((re.search(pattern, line, re.I) for pattern in FREQUENCY_PATTERNS if re.search(pattern, line, re.I)), None)
-            duration = DURATION_RE.search(line)
-            route = ROUTE_RE.search(line)
+        mentions = sorted((m.start(), name) for name in MEDICATIONS for m in re.finditer(rf"\b{re.escape(name)}\b", line, re.I))
+        for index, (start, name) in enumerate(mentions):
+            end = mentions[index + 1][0] if index + 1 < len(mentions) else len(line)
+            segment = line[start:end]
+            strength = STRENGTH_RE.search(segment)
+            dose = DOSE_RE.search(segment)
+            frequency = next((re.search(pattern, segment, re.I) for pattern in FREQUENCY_PATTERNS if re.search(pattern, segment, re.I)), None)
+            duration = DURATION_RE.search(segment)
+            route = ROUTE_RE.search(segment)
             results.append({
                 "name": name,
                 "strength": strength.group(0) if strength else None,
