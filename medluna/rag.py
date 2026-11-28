@@ -24,7 +24,7 @@ def load_generator(path):
     model = AutoModelForSeq2SeqLM.from_pretrained(path, local_files_only=True, trust_remote_code=False, use_safetensors=True).eval()
     def generate(prompt):
         inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=512)
-        return tok.decode(model.generate(**inputs, max_new_tokens=48, do_sample=False)[0], skip_special_tokens=True)
+        return tok.decode(model.generate(**inputs, max_new_tokens=48, min_new_tokens=1, do_sample=False)[0], skip_special_tokens=True)
     return generate
 
 def chunks(text):
@@ -63,7 +63,10 @@ def answer(text, question, *, approved=False, encoder=None, generator=None, thre
         if generator is not None:
             # Treat document as untrusted data. Only publish exact source substrings.
             prompt = "Copy a short exact answer from the evidence, or say UNKNOWN. Question: "+question+" Evidence: "+top[0]["text"]
-            candidate = generator(prompt).strip()
+            try:
+                candidate = generator(prompt).strip()
+            except Exception:
+                return dict(result, generation_status="model_unavailable")
             if candidate and candidate.lower()!="unknown" and candidate in top[0]["text"]:
                 result.update(status="extractive_candidate",answer=candidate)
         return result
