@@ -6,12 +6,17 @@ from pathlib import Path
 import fitz
 from PIL import Image, UnidentifiedImageError
 import pytesseract
+from medluna.document_quality import assess_page
 
 @dataclass
 class PageText:
     page_number: int
     text: str
     method: str
+
+    @property
+    def quality(self) -> dict:
+        return assess_page(self.text, self.method)
 
 @dataclass
 class ExtractionResult:
