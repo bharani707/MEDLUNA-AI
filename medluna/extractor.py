@@ -84,7 +84,7 @@ def _lab_observations(text: str) -> list[dict]:
                 candidate = lines[index + 1]
                 # Do not consume the next named laboratory result as this field's value.
                 next_is_label = any(re.search(pattern, candidate["text"], re.I) for pattern, _ in LAB_PATTERNS.values())
-                if not next_is_label:
+                if not next_is_label and candidate["page_number"] == item["page_number"]:
                     match = number_re.search(candidate["text"])
                     if match:
                         evidence.append(candidate)
@@ -94,6 +94,7 @@ def _lab_observations(text: str) -> list[dict]:
                     "field": field,
                     "value": match.group("value").replace(",", "."),
                     "unit": match.group("unit") or default_unit,
+                    "unit_inferred": match.group("unit") is None,
                     "source": " | ".join(row["text"] for row in evidence)[:320],
                     "line": item["line"],
                     "value_line": evidence[-1]["line"],
@@ -154,7 +155,7 @@ def _field_evidence(text: str) -> dict:
         source_line = next((row for row in lines if row["line"] == absolute_line), None)
         result[field] = {
             "value": True if field == "patient_identifier_detected" else match.group(1),
-            "source": source_line["text"][:320] if source_line else label,
+            "source": "[Identifier redacted]" if field == "patient_identifier_detected" else (source_line["text"][:320] if source_line else label),
             "line": absolute_line,
             "page_number": source_line["page_number"] if source_line else None,
             "page_line": source_line["page_line"] if source_line else None,
