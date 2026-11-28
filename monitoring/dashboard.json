@@ -1,0 +1,50 @@
+{
+  "uid": "medluna-overview",
+  "title": "MEDLUNA API overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests by status",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "MEDLUNA"
+      },
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(medluna_http_requests_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Mean request duration (seconds)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "MEDLUNA"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(medluna_http_request_duration_seconds_sum[1m])) / clamp_min(sum(rate(medluna_http_requests_total[1m])), 0.000001)",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
