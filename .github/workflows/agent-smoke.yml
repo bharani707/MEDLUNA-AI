@@ -1,0 +1,43 @@
+name: Agent pretrained smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'medluna/agents.py'
+      - '.github/workflows/agent-smoke.yml'
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers>=4.48,<5' safetensors sentencepiece
+      - run: python scripts/download_rag.py
+      - run: |
+          python - <<'PY'
+          import fitz
+          from medluna.agents import Orchestrator
+          from medluna.rag import load_encoder, load_generator
+          e=load_encoder("models/embedding")
+          g=load_generator("models/generator")
+          choices=[]
+          def planner(prompt):
+              raw=g(prompt)
+              choices.append(raw)
+              return raw
+          with fitz.open() as doc:
+              doc.new_page().insert_text((72,72),"Synthetic laboratory report\nHemoglobin: 12 g/dL")
+              data=doc.tobytes()
+          r=Orchestrator().run(data,"synthetic.pdf",approved=True,question="What is the hemoglobin result?",encoder=e,generator=g,planner=planner)
+          print("Planner raw output:",repr(choices))
+          print("Trace:",r["trace"])
+          print("QA:",r.get("qa"))
+          assert choices and r["status"]=="needs_human_review",r
+          assert any(x["agent"]=="planner" and x["route"] in {"lexical","semantic"} for x in r["trace"]),r
+          assert r.get("qa",{}).get("sources"),r
+          PY
