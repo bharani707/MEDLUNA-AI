@@ -6,6 +6,7 @@ from medluna.extractor import extract_fields
 # Limited illustrative mappings, requiring specimen/method confirmation.
 LOINC = {"hemoglobin":("718-7","g/dL"),"creatinine":("2160-0","mg/dL"),
          "total_cholesterol":("2093-3","mg/dL"), "hba1c":("4548-4","%"), "hdl_cholesterol":("2085-9","mg/dL"), "triglycerides":("2571-8","mg/dL")}
+LOINC_NAMES = {"718-7":"Hgb Bld-mCnc","2160-0":"Creat SerPl-mCnc","2093-3":"Cholest SerPl-mCnc","4548-4":"HbA1c MFr Bld","2085-9":"HDLc SerPl-mCnc","2571-8":"Trigl SerPl-mCnc"}
 ICD10 = {"essential hypertension":"I10","type 2 diabetes mellitus without complications":"E11.9","asthma, unspecified":"J45.9","nonallergic asthma":"J45.1","emphysema, unspecified":"J43.9"}
 
 def coding_candidates(text):
@@ -44,7 +45,7 @@ def export_observations(fields, *, approved=False):
              "valueQuantity":{"value":value,"unit":unit},
              "note":[{"text":"Unverified extraction; human review required."}]}
         if mapping and unit.lower()==mapping[1].lower():
-            obs["note"].append({"text":"Candidate LOINC "+mapping[0]+"; confirm specimen and method."})
+            obs["note"].append({"text":"Candidate LOINC "+mapping[0]+" ("+LOINC_NAMES[mapping[0]]+"); confirm specimen and method."})
         entries.append({"resource":obs})
     return {"resourceType":"Bundle","type":"collection","entry":entries}
 
