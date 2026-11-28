@@ -1,0 +1,33 @@
+name: Biomedical transformer smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/transformer-smoke.yml'
+      - 'scripts/download_ner.py'
+      - 'medluna/transformer_ner.py'
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers>=4.48,<5' 'safetensors>=0.4,<1'
+      - run: python scripts/download_ner.py
+      - run: |
+          python - <<'PY'
+          from medluna.transformer_ner import extract_entities
+          text = "The patient received metformin 500 mg daily."
+          result = extract_entities(text, "models/biomedical-ner")
+          assert result["status"] == "experimental", result
+          assert result["entities"], result
+          for entity in result["entities"]:
+              assert text[entity["start"]:entity["end"]] == entity["text"]
+          print(result)
+          PY
