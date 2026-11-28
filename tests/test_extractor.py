@@ -84,3 +84,11 @@ def test_pdf_table_extractor_handles_empty_pdf():
     tables, warnings = extract_pdf_tables(data)
     assert isinstance(tables, list)
     assert isinstance(warnings, list)
+
+
+
+def test_lab_evidence_line_numbers_preserve_blank_lines():
+    fields = extract_fields("Header\n\nHbA1c\n\n6.2 %")
+    item = next(x for x in fields["lab_observations"] if x["field"] == "hba1c")
+    assert item["line"] == 3
+    assert item["value_line"] == 5
