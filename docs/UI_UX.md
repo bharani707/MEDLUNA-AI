@@ -1,0 +1,5 @@
+# Stage 14 — Professional UI/UX (in progress)
+
+Initial implementation e5c3112 replaces direct extraction UI with server-side HTTPX calls to FastAPI. Streamlit is retained for free local development. Configure MEDLUNA_API_URL (default http://127.0.0.1:8000) and MEDLUNA_API_KEY for local shared-key mode, or JWT-enabled backend for login. Run streamlit run app.py --server.address 127.0.0.1 after starting API. Never expose shared-key mode to untrusted users. Only synthetic or approved de-identified documents. Results in session memory; metadata history only. No clinical use.
+
+Implemented navigation, approval-gated upload, JWT login, history, structured extraction, evidence, QA, trace, FHIR/claims, JSON export. Initial AppTest checks navigation, approval and mocked history; CI pending. Previous direct PDF table, source text and sections views are not yet restored. Original document preview, comparison, registration, role-aware management, responsive/accessibility and actual browser end-to-end checks remain pending. Stage 14 is not closed. No paid services.
