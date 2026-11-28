@@ -13,6 +13,7 @@ class PageText:
     page_number: int
     text: str
     method: str
+    blocks: list[dict] = field(default_factory=list)
 
     @property
     def quality(self) -> dict:
@@ -47,7 +48,8 @@ def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng")
                 if len(doc) > 80:
                     return ExtractionResult("", warnings=["PDF exceeds the 80-page prototype limit."])
                 for number, page in enumerate(doc, start=1):
-                    text = page.get_text("text").strip()
+                    text = page.get_text("text", sort=True).strip()
+                    blocks = [{"bbox": list(b[:4]), "text": b[4].strip()} for b in page.get_text("blocks", sort=True) if b[6] == 0 and b[4].strip()]
                     method = "embedded text"
                     if not text:
                         try:
@@ -61,7 +63,7 @@ def extract_document_text(data: bytes, filename: str, ocr_language: str = "eng")
                         except Exception as exc:
                             warnings.append(f"Page {number}: OCR failed ({type(exc).__name__}).")
                             method = "failed"
-                    pages.append(PageText(number, text, method))
+                    pages.append(PageText(number, text, method, blocks if method == "embedded text" else []))
         except Exception as exc:
             return ExtractionResult("", warnings=[f"PDF could not be opened ({type(exc).__name__}): {exc}"])
     elif suffix in {".png", ".jpg", ".jpeg"}:
