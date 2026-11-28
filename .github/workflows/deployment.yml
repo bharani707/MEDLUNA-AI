@@ -1,0 +1,37 @@
+name: Container deployment verification
+on:
+  push:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - 'medluna/**'
+      - 'requirements.txt'
+      - 'migrations/**'
+      - 'scripts/deployment_smoke.py'
+      - '.github/workflows/deployment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POSTGRES_PASSWORD: synthetic-ci-only
+      MEDLUNA_DATABASE_URL: postgresql+psycopg://medluna:synthetic-ci-only@db:5432/medluna
+      MEDLUNA_API_KEY: synthetic-ci-only-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx pymupdf
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build
+      - run: python -m scripts.deployment_smoke
+      - run: docker compose ps
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v
