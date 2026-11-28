@@ -91,7 +91,7 @@ def _medication_extractions(text: str) -> list[dict]:
                 "strength": strength.group(0) if strength else None,
                 "dose": dose.group(0) if dose else None,
                 "frequency": frequency.group(0) if frequency else None,
-                "duration": duration.group(0) if duration else None,
+                "duration": duration.group("duration") if duration else None,
                 "route": route.group(0) if route else None,
                 "source": line[:320],
                 "line": line_number,
