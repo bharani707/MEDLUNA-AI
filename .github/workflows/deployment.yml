@@ -9,6 +9,7 @@ on:
       - 'requirements.txt'
       - 'migrations/**'
       - 'scripts/deployment_smoke.py'
+      - 'scripts/backup_restore_smoke.sh'
       - '.github/workflows/deployment.yml'
   workflow_dispatch:
 permissions:
@@ -18,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      COMPOSE_PROJECT_NAME: medluna-ai
       POSTGRES_PASSWORD: synthetic-ci-only
       MEDLUNA_DATABASE_URL: postgresql+psycopg://medluna:synthetic-ci-only@db:5432/medluna
       MEDLUNA_API_KEY: synthetic-ci-only-key
@@ -30,7 +32,24 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose up -d --build
       - run: python -m scripts.deployment_smoke
+      - run: bash scripts/backup_restore_smoke.sh
       - run: docker compose ps
+      - run: docker image inspect "$(docker compose images -q api)" --format '{{.Size}}'
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-ai-api
+          format: cyclonedx
+          output: container-sbom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-sbom
+          path: container-sbom.json
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: medluna-ai-api
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '1'
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()
