@@ -32,3 +32,5 @@ jobs:
           assert r["answer"] is None or r["answer"] in r["sources"][0]["text"]
           print(r)
           PY
+
+      - run: python -m scripts.benchmark_rag
