@@ -34,3 +34,6 @@ At inspection, run 46158255347 passed Compose build/start, HTTP lifecycle, synth
 
 ## Ubuntu monitoring and model verification
 Runs 46158255347 and 46158250183 passed monitoring step (Prometheus up query, Grafana health and authenticated two-panel dashboard) and SBOM upload. Run 46158146361 passed standalone Ubuntu model build and semantic HTTP smoke; independent strict model scan still running at inspection. Ubuntu Compose model step still running. No final model security acceptance or formal closure yet. Do not equate the baseline artifact with a complete model deployment release.
+
+## Standalone Ubuntu security acceptance
+Run 46158146361 completed successfully: libxml2 2.9.14+dfsg-1.3ubuntu3.10, baseline HTTP 24.568273 ms, pretrained HTTP 154.964266 ms, extractive_candidate with one source, both strict HIGH/CRITICAL Trivy gates passed, archive checksum OK, reload and upload passed. These are individual synthetic requests, not production benchmarks. Full Compose run 46158255347 passed OCR, PostgreSQL restoration, monitoring and model functional steps; final independent image scans still pending at inspection. Stage 13 remains open until full Compose gates complete. No public or clinical release approved.
