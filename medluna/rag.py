@@ -67,6 +67,10 @@ def answer(text, question, *, approved=False, encoder=None, generator=None, thre
                 candidate = generator(prompt).strip()
             except Exception:
                 return dict(result, generation_status="model_unavailable")
+            # Numeric result questions must not return a unit-only fragment.
+            numeric_result = bool(re.search(r"\b(result|level|value|measurement)\b", question, re.I) and re.search(r"\d", top[0]["text"]))
+            if numeric_result and not re.search(r"\d", candidate):
+                return dict(result, generation_status="incomplete_numeric_candidate")
             if candidate and candidate.lower()!="unknown" and candidate in top[0]["text"]:
                 result.update(status="extractive_candidate",answer=candidate)
         return result
