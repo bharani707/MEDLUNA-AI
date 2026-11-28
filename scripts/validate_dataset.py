@@ -16,6 +16,7 @@ SENSITIVE_PATTERNS = {
     "12-digit identifier-like value": re.compile(r"(?<!\d)\d{12}(?!\d)"),
 }
 
+
 def validate_records(records: list[dict]) -> list[str]:
     errors = []
     seen_ids = set()
@@ -29,22 +30,32 @@ def validate_records(records: list[dict]) -> list[str]:
         if missing:
             errors.append(f"Line {line_number}: missing keys {', '.join(sorted(missing))}.")
             continue
-        document_id = str(record["document_id"]).strip()
-        group_id = str(record["group_id"]).strip()
+
+        document_id = record["document_id"]
+        group_id = record["group_id"]
         text = record["text"]
         label = record["label"]
-        if not document_id or not group_id:
-            errors.append(f"Line {line_number}: document_id and group_id cannot be empty.")
+
+        if not isinstance(document_id, str) or not document_id.strip():
+            errors.append(f"Line {line_number}: document_id must be a non-empty string.")
+            continue
+        if not isinstance(group_id, str) or not group_id.strip():
+            errors.append(f"Line {line_number}: group_id must be a non-empty string.")
+            continue
+        document_id = document_id.strip()
+        group_id = group_id.strip()
         if document_id in seen_ids:
             errors.append(f"Line {line_number}: duplicate document_id {document_id!r}.")
         seen_ids.add(document_id)
+
         if not isinstance(text, str) or len(text.strip()) < 20:
             errors.append(f"Line {line_number}: text must contain at least 20 characters.")
             continue
-        if label not in LABELS:
-            errors.append(f"Line {line_number}: unsupported label {label!r}.")
+        if not isinstance(label, str) or label not in LABELS:
+            errors.append(f"Line {line_number}: unsupported label; expected one of {', '.join(sorted(LABELS))}.")
         else:
             label_groups.setdefault(label, set()).add(group_id)
+
         pair = (group_id, text.strip())
         if pair in seen_pairs:
             errors.append(f"Line {line_number}: duplicate text within the same group.")
@@ -52,10 +63,12 @@ def validate_records(records: list[dict]) -> list[str]:
         for description, pattern in SENSITIVE_PATTERNS.items():
             if pattern.search(text):
                 errors.append(f"Line {line_number}: possible {description}; remove identifiers and re-check locally.")
+
     for label, groups in sorted(label_groups.items()):
         if len(groups) < 2:
             errors.append(f"Label {label!r} has only {len(groups)} distinct group(s); at least 2 are needed for a group-aware split.")
     return errors
+
 
 def load_jsonl(path: Path) -> list[dict]:
     records = []
@@ -67,6 +80,7 @@ def load_jsonl(path: Path) -> list[dict]:
         except json.JSONDecodeError as exc:
             raise ValueError(f"Line {line_number}: invalid JSON ({exc.msg}).") from exc
     return records
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -84,6 +98,7 @@ def main():
         raise SystemExit(1)
     print(f"Dataset structure valid: {len(records)} records across {len({r['label'] for r in records})} labels.")
     print("Privacy reminder: automated checks cannot guarantee de-identification. Review records manually.")
+
 
 if __name__ == "__main__":
     main()
