@@ -1,0 +1,27 @@
+[
+  {
+    "id": "synthetic-lab-001",
+    "text": "LABORATORY REPORT\nHemoglobin: 13.4 g/dL\nFasting glucose: 98 mg/dL\nHbA1c: 5.6%",
+    "expected_category": "laboratory_report",
+    "expected_lab_observations": [
+      {"field": "hemoglobin", "value": "13.4"},
+      {"field": "fasting_glucose", "value": "98"},
+      {"field": "hba1c", "value": "5.6"}
+    ],
+    "expected_medications": []
+  },
+  {
+    "id": "synthetic-rx-001",
+    "text": "PRESCRIPTION\nMetformin 500 mg - 1 tablet twice daily for 30 days\nParacetamol 500 mg - 1 tablet SOS",
+    "expected_category": "prescription",
+    "expected_lab_observations": [],
+    "expected_medications": ["metformin", "paracetamol"]
+  },
+  {
+    "id": "synthetic-discharge-001",
+    "text": "DISCHARGE SUMMARY\nDate of discharge: 12/10/2026\nHospital course reviewed. Discharge advice provided.",
+    "expected_category": "discharge_summary",
+    "expected_lab_observations": [],
+    "expected_medications": []
+  }
+]
