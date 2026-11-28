@@ -25,3 +25,6 @@ Comparison 46157762416: Bookworm 137 high/4 critical; Trixie 83 high/1 critical.
 
 ## Compose migration
 Run 46157722869: baseline HTTP 45.302645 ms, pretrained HTTP 203.104502 ms, extractive_candidate one source, monitoring and backup steps passed. Both Debian baseline and model images failed strict scan (83 high, 1 critical each). Commit 83e2b7a switches Compose migration/API builds to Dockerfile.minimal; 5c2802f adds synthetic OCR assertion and Dockerfile.minimal trigger; 1c210e0 verifies release archive checksum and reload before upload. Patched Ubuntu runs 46158122905 and 46158146361 pending at inspection. Ubuntu Compose integration and model security acceptance not yet established. No public release; Stage 13 open.
+
+## Patched Ubuntu verification
+Run 46158122905 completed successfully: actual libxml2 2.9.14+dfsg-1.3ubuntu3.10 exceeds required 2.9.14+dfsg-1.3ubuntu3.8; HTTP lifecycle 41.547693 ms; strict HIGH/CRITICAL scan passed. Run 46158146361 baseline build, HTTP lifecycle, strict scan, archive export, SHA256 verification and docker load steps passed; artifact upload in progress at inspection. Ubuntu Compose run 46158255347 building; OCR, PostgreSQL, monitoring and independent Ubuntu model scan pending. No new failures observed in completed steps. Stage 13 remains open.
