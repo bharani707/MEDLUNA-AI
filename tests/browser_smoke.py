@@ -30,6 +30,7 @@ with sync_playwright() as p:
         expect(page.get_by_text("Signed in",exact=True)).to_be_visible()
     page.get_by_text("Analyze document",exact=True).first.click()
     page.locator('input[type=file]').set_input_files({"name":"synthetic.pdf","mimeType":"application/pdf","buffer":raw})
+    expect(page.get_by_text("Ready to analyze: synthetic.pdf",exact=True)).to_be_visible(timeout=30000)
     page.get_by_text("I confirm this is synthetic or approved de-identified data.",exact=True).click()
     page.get_by_role("button",name="Analyze document",exact=True).click()
     expect(page.get_by_text("Human review required. Extracted values may be incorrect.")).to_be_visible(timeout=120000)
@@ -48,9 +49,16 @@ with sync_playwright() as p:
         doc.new_page().insert_text((72,72),"Laboratory Report\nHemoglobin: 13 g/dL")
         second=doc.tobytes()
     page.locator('input[type=file]').set_input_files({"name":"second.pdf","mimeType":"application/pdf","buffer":second})
+    expect(page.get_by_text("Ready to analyze: second.pdf",exact=True)).to_be_visible(timeout=30000)
     page.get_by_role("button",name="Analyze document",exact=True).click()
     page.get_by_role("tab",name="Source & tables").click()
-    expect(page.get_by_label("Redacted source text")).to_have_value(__import__("re").compile("Hemoglobin: 13"))
+    expect(page.get_by_label("Redacted source text")).to_have_value(__import__("re").compile("Hemoglobin: 13"),timeout=120000)
+    with page.expect_download() as second_download:
+        page.get_by_role("button",name="Export unverified JSON").click()
+    with open(second_download.value.path(),encoding="utf-8") as exported:
+        second_payload=json.load(exported)
+    assert second_payload["id"] != payload["id"]
+    assert any(str(row["value"]) in {"13","13.0"} for row in second_payload["result"]["fields"]["lab_observations"])
     page.get_by_role("tab",name="Compare").click()
     expect(page.get_by_text("reported_value_changed",exact=False).first).to_be_visible(timeout=120000)
     page.get_by_text("Document history",exact=True).first.click()
