@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install 'transformers>=4.48,<5' safetensors sentencepiece numpy
+      - run: pip install 'transformers>=5.10,<6' safetensors sentencepiece numpy
       - run: python scripts/download_rag.py
       - run: |
           python - <<'PY'
