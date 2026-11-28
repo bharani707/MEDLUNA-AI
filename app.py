@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from medluna.document_parser import extract_document_text, extract_pdf_tables
-from medluna.classifier import classify_document
+from medluna.classifier import classify_document_with_metadata
 from medluna.extractor import extract_fields, extract_sections
 from medluna.validator import review_fields
 from medluna.summarizer import summarize_text
@@ -36,7 +36,9 @@ if uploaded:
 
     pdf_tables, table_warnings = extract_pdf_tables(uploaded.getvalue()) if uploaded.name.lower().endswith('.pdf') else ([], [])
     result.warnings.extend(table_warnings)
-    category, heuristic_score = classify_document(result.text)
+    classification = classify_document_with_metadata(result.text)
+    category = classification["label"]
+    routing_score = classification["score"]
     fields = extract_fields(result.text)
     sections = extract_sections(result.text)
     flags = review_fields(fields)
@@ -47,7 +49,7 @@ if uploaded:
     m2.metric("OCR pages", result.ocr_pages)
     m3.metric("Document type", category.replace("_", " ").title())
     m4.metric("Lab values found", len(fields["lab_observations"]))
-    st.caption(f"Document-type heuristic match score: {heuristic_score:.0%} — not a calibrated model confidence or accuracy measure.")
+    st.caption(f"Routing method: {classification['method'].replace('_', ' ')} · score: {routing_score:.0%}. {classification['note']}")
 
     tab_overview, tab_fields, tab_tables, tab_sections, tab_source = st.tabs(["Overview", "Extracted data", "PDF tables", "Document sections", "Source text"])
     with tab_overview:
@@ -82,7 +84,9 @@ if uploaded:
         export_payload = {
             "document_name": uploaded.name,
             "document_type": category,
-            "document_type_heuristic_score": heuristic_score,
+            "document_type_routing_score": routing_score,
+            "document_type_routing_method": classification["method"],
+            "document_type_routing_note": classification["note"],
             "fields": fields,
             "sections": sections,
             "pdf_tables": pdf_tables,
