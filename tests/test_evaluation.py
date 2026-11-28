@@ -23,3 +23,15 @@ def test_synthetic_evaluation_returns_separate_metric_groups():
     assert result["document_type_accuracy"] == 1.0
     assert result["lab_observation_exact_match"]["f1"] == 1.0
     assert "not clinical validation" in result["warning"]
+
+
+
+def test_checked_in_synthetic_corpus_smoke_metrics():
+    import json
+    from pathlib import Path
+    dataset = json.loads(Path("evaluation/synthetic_cases.json").read_text(encoding="utf-8"))
+    result = evaluate_cases(dataset)
+    assert result["document_count"] == 3
+    assert result["document_type_accuracy"] == 1.0
+    assert result["lab_observation_exact_match"]["f1"] == 1.0
+    assert result["medication_name_exact_match"]["f1"] == 1.0
