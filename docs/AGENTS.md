@@ -8,3 +8,6 @@ Intake validates approval, size and extension; parser handles content decoding. 
 Tools are allowlisted Python callables; no model-selected arbitrary commands, external actions, or autonomous clinical decisions. This is deterministic specialist orchestration, not an autonomous LLM multi-agent system. Each stage is attempted once; no automatic retry, hard execution timeout or durable audit storage is implemented. Parser resource isolation and broader security testing remain necessary.
 
 Tests use injected specialist functions to check routing and failures. Real document integration and CI results must be verified separately. No paid API required.
+
+## Extended orchestration
+OCR TimeoutError is retried once (maximum two attempts). Optional planner chooses only lexical or semantic retrieval; invalid outputs and planner exceptions retain the default. This is bounded model-assisted routing, not general autonomous planning. No hard timeout or process isolation is provided. Real synthetic PDF tests and three-case timing benchmark run in standard CI. Results pending verification.
