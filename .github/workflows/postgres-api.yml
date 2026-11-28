@@ -2,6 +2,9 @@ name: PostgreSQL API integration
 on:
   push:
     paths:
+      - 'requirements.txt'
+      - 'medluna/security.py'
+      - 'medluna/document_parser.py'
       - 'medluna/database.py'
       - 'medluna/api.py'
       - 'migrations/**'
