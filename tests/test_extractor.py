@@ -37,3 +37,15 @@ def test_summary_returns_source_content():
     source = "The patient attended for a follow up visit. Hemoglobin result was recorded in the laboratory report."
     summary = summarize_text(source)
     assert "Hemoglobin result" in summary
+
+
+def test_pdf_table_extractor_handles_empty_pdf():
+    import fitz
+    from medluna.document_parser import extract_pdf_tables
+    document = fitz.open()
+    document.new_page()
+    data = document.tobytes()
+    document.close()
+    tables, warnings = extract_pdf_tables(data)
+    assert isinstance(tables, list)
+    assert isinstance(warnings, list)
