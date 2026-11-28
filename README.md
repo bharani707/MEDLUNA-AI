@@ -17,6 +17,7 @@ MEDLUNA AI is an academic AI/ML prototype that converts medical PDFs and scanned
 - Display extraction diagnostics and basic data-quality flags.
 - Download structured extraction output as JSON.
 - Validate a locally stored, approved annotation corpus before model fitting.
+- Generate deterministic synthetic document text across all six routing labels, with layout-family groups for holdout testing.
 - Train an experimental TF-IDF + logistic-regression document classifier with group-aware holdout evaluation.
 
 The document-type score is a heuristic match score, not a calibrated probability or accuracy estimate. The medication vocabulary and extraction patterns are intentionally limited.
@@ -93,6 +94,7 @@ medluna/
   summarizer.py
   validator.py
 scripts/
+  generate_synthetic_corpus.py
   evaluate_baseline.py
   validate_dataset.py
   train_classifier.py
@@ -114,11 +116,13 @@ requirements.txt
 ```bash
 pytest -q
 python scripts/evaluate_baseline.py evaluation/synthetic_cases.json
-python scripts/validate_dataset.py data/annotated/documents.jsonl
-python scripts/train_classifier.py data/annotated/documents.jsonl
+python scripts/generate_synthetic_corpus.py
+python scripts/validate_dataset.py data/generated/synthetic_documents.jsonl
+python scripts/train_classifier.py data/generated/synthetic_documents.jsonl
+# For an approved, locally stored annotation corpus, use its JSONL path instead.
 ```
 
-The included evaluation cases are synthetic smoke tests only. See [evaluation/README.md](evaluation/README.md) for baseline evaluation and [docs/DATASET_ANNOTATION_GUIDE.md](docs/DATASET_ANNOTATION_GUIDE.md) for annotation, privacy checks, and local model training. No approved real-world dataset is included; model training must wait until one is available.
+The included evaluation cases and generated corpus are synthetic software tests only. They are not clinical evidence and cannot establish real-world accuracy. See [evaluation/README.md](evaluation/README.md), [docs/DATASET_ANNOTATION_GUIDE.md](docs/DATASET_ANNOTATION_GUIDE.md), and [docs/SYNTHETIC_DATA_AND_DATASET_SOURCES.md](docs/SYNTHETIC_DATA_AND_DATASET_SOURCES.md) for dataset sourcing, privacy requirements, and evaluation policy. No approved real-world dataset is included.
 
 GitHub Actions runs the test suite on pushes and pull requests to `main`.
 
