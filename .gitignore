@@ -28,3 +28,9 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Never commit private medical data or DICOM imaging files
+evaluation/private/
+data/raw/
+*.dcm
+*.dicom
