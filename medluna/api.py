@@ -1,25 +1,24 @@
 """Local academic API. Only synthetic or approved de-identified documents."""
 import os
-import sqlite3
+from sqlalchemy.engine import URL
+from medluna.database import Repository
+from threading import BoundedSemaphore
 import secrets
 import uuid
-from contextlib import closing
+
 from datetime import datetime, timezone
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends, Query
 from fastapi.security import APIKeyHeader
 from medluna.agents import Orchestrator
 
 MAX_BYTES=20*1024*1024
 key_header=APIKeyHeader(name="X-API-Key",auto_error=False)
 
-def create_app(db_path=None, api_key=None):
+def create_app(db_path=None, api_key=None, database_url=None, encoder=None, generator=None):
     app=FastAPI(title="MEDLUNA-AI",version="0.1.0")
     path=db_path or os.getenv("MEDLUNA_DB","medluna-local.sqlite3")
-    def connect():
-        db=sqlite3.connect(path,timeout=5)
-        db.row_factory=sqlite3.Row
-        db.execute("CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, status TEXT NOT NULL, size_bytes INTEGER NOT NULL)")
-        return db
+    repo=Repository(database_url or os.getenv("MEDLUNA_DATABASE_URL") or URL.create("sqlite",database=path))
+    slots=BoundedSemaphore(2)
     def authorize(key=Depends(key_header)):
         expected=api_key or os.getenv("MEDLUNA_API_KEY")
         if not expected:
@@ -39,27 +38,31 @@ def create_app(db_path=None, api_key=None):
         data=file.file.read(MAX_BYTES+1)
         if not data: raise HTTPException(400,"Empty document")
         if len(data)>MAX_BYTES: raise HTTPException(413,"Document too large")
-        result=Orchestrator().run(data,name,approved=True,question=question or None,interoperability=interoperability,claims=claims)
+        if not slots.acquire(blocking=False): raise HTTPException(429,"Processing capacity reached")
+        try:
+            result=Orchestrator().run(data,name,approved=True,question=question or None,interoperability=interoperability,claims=claims,encoder=encoder,generator=generator)
+        finally:
+            slots.release()
         if result["status"]!="needs_human_review":
             raise HTTPException(422,"Document processing failed")
         ident=str(uuid.uuid4())
-        with closing(connect()) as db, db:
-            db.execute("INSERT INTO documents VALUES (?,?,?,?)",(ident,datetime.now(timezone.utc).isoformat(),result["status"],len(data)))
+        repo.initialize()
+        repo.add(id=ident,created_at=datetime.now(timezone.utc).isoformat(),status=result["status"],size_bytes=len(data))
         return {"id":ident,"result":result}
     @app.get("/v1/documents",dependencies=[Depends(authorize)])
-    def list_documents():
-        with closing(connect()) as db:
-            return [dict(row) for row in db.execute("SELECT * FROM documents ORDER BY created_at DESC LIMIT 100")]
+    def list_documents(limit:int=Query(100,ge=1,le=100),offset:int=Query(0,ge=0,le=10000),status:str|None=Query(None,max_length=40)):
+        repo.initialize()
+        return repo.list(limit,offset,status)
     @app.get("/v1/documents/{ident}",dependencies=[Depends(authorize)])
     def get_document(ident:str):
-        with closing(connect()) as db:
-            row=db.execute("SELECT * FROM documents WHERE id=?",(ident,)).fetchone()
+        repo.initialize()
+        row=repo.get(ident)
         if row is None: raise HTTPException(404,"Not found")
-        return dict(row)
+        return row
     @app.delete("/v1/documents/{ident}",dependencies=[Depends(authorize)])
     def delete_document(ident:str):
-        with closing(connect()) as db, db:
-            count=db.execute("DELETE FROM documents WHERE id=?",(ident,)).rowcount
+        repo.initialize()
+        count=repo.delete(ident)
         if not count: raise HTTPException(404,"Not found")
         return {"deleted":True}
     return app
