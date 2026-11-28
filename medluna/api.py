@@ -4,7 +4,7 @@ import time
 import json
 from threading import Lock
 from datetime import timedelta
-from medluna.security import hash_password, verify_password, issue_token, encrypt_text, redact
+from medluna.security import hash_password, verify_password, issue_token, encrypt_text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import URL
 from medluna.database import Repository
@@ -126,7 +126,7 @@ def create_app(db_path=None, api_key=None, database_url=None, encoder=None, gene
         if suspicious_instruction(question): raise HTTPException(400,"Unsupported question")
         if not slots.acquire(blocking=False): raise HTTPException(429,"Processing capacity reached")
         try:
-            result=Orchestrator().run(data,name,approved=True,question=question or None,interoperability=interoperability,claims=claims,encoder=encoder,generator=generator)
+            result=Orchestrator().run(data,name,approved=True,question=question or None,interoperability=interoperability,claims=claims,encoder=encoder,generator=generator,privacy=True)
         finally:
             slots.release()
         if result["status"]!="needs_human_review":
