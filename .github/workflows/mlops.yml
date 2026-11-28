@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'scripts/version_manifest.py'
+      - 'scripts/register_experiment.py'
+      - 'evaluation/**'
       - 'scripts/track_experiment.py'
       - 'requirements-mlops.txt'
       - '.github/workflows/mlops.yml'
@@ -21,9 +23,18 @@ jobs:
       - run: python -m scripts.version_manifest
       - run: python -m scripts.benchmark_end_to_end
       - run: python -m scripts.track_experiment
+      - run: python -m scripts.register_experiment
+      - run: |
+          pip install dvc
+          dvc init --no-scm
+          dvc add evaluation/stage12_cases.json
+          dvc status
+          test -s evaluation/stage12_cases.json.dvc
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-experiment
           path: |
             version-manifest.json
             mlruns/
+            evaluation/stage12_cases.json.dvc
+            mlflow-registry.sqlite3
