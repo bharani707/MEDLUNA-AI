@@ -46,6 +46,18 @@ with sync_playwright() as p:
     assert {row["id"] for row in response.json()}=={own}
     assert page.request.post(base+"/api/auth/logout",headers={"Origin":"https://example.invalid"}).status==403
     assert page.request.get(base+"/api/documents").status==200
+    assert page.request.post(base+"/api/documents",headers={"Origin":"https://example.invalid"}).status==403
+    with fitz.open() as doc:
+        doc.new_page().insert_text((72,72),"Synthetic laboratory report\nHemoglobin: 13 g/dL\nReference range: 11-16 g/dL")
+        payload=doc.tobytes()
+    page.get_by_test_id("document-count").wait_for()
+    from playwright.sync_api import expect
+    expect(page.get_by_test_id("document-count")).to_have_text("1")
+    page.get_by_label("Medical document").set_input_files({"name":"synthetic.pdf","mimeType":"application/pdf","buffer":payload})
+    page.get_by_label("I confirm this is synthetic or approved de-identified material.").check()
+    page.get_by_role("button",name="Process document").click()
+    expect(page.get_by_text("Document processed. Human review required.")).to_be_visible(timeout=120000)
+    expect(page.get_by_test_id("document-count")).to_have_text("2")
     page.get_by_role("button",name="Sign out").click()
     page.wait_for_url(base+"/login")
     assert not any(c["name"]=="medluna_session" for c in context.cookies())
