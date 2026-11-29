@@ -19,6 +19,6 @@ export async function POST(req:Request){
  const body=new FormData();body.set('file',file,'document.'+file.name.split('.').pop()?.toLowerCase());body.set('approved','true');
  const res=await fetch(backend+'/v1/documents',{method:'POST',headers:{Authorization:'Bearer '+jwt},body,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(120000)});
  if(!res.ok)return reply({error:'Document processing rejected'},[400,401,403,413,415,422,429].includes(res.status)?res.status:503);
- const result=await res.json();return reply({id:result.id,status:result.result?.status});
+ const result=await res.json();return reply({id:result.id,status:result.result?.status,result:result.result});
  }catch{return reply({error:'Upload unavailable or malformed'},503);}
 }
