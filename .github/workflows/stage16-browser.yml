@@ -19,9 +19,18 @@ jobs:
       - run: npm ci && npm run build
         working-directory: frontend
       - run: python -m pip install playwright==1.56.0 && python -m playwright install --with-deps chromium
+      - run: python -m pip install -r requirements.txt
       - run: |
+          export MEDLUNA_DB="$(mktemp -d)/synthetic.sqlite3"
+          unset MEDLUNA_DATABASE_URL MEDLUNA_AUDIT_KEY MEDLUNA_API_KEY
+          export MEDLUNA_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          export MEDLUNA_ALLOW_REGISTRATION=1
+          python -m uvicorn medluna.api:app --host 127.0.0.1 --port 8000 > /tmp/medluna-api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health
           cd frontend
           npm run start > /tmp/medluna-next.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000 >/dev/null && break; sleep 1; done
           python tests/theme-smoke.py
           python tests/auth-smoke.py
+          python tests/jwt-integration.py
