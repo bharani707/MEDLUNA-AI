@@ -3,6 +3,7 @@ import secrets
 import time
 import jwt
 import httpx
+import fitz
 from playwright.sync_api import sync_playwright
 
 base="http://127.0.0.1:3000"
@@ -10,6 +11,23 @@ api="http://127.0.0.1:8000"
 password=secrets.token_urlsafe(24)
 username="syntheticoperator"
 assert httpx.post(api+"/v1/auth/register",data={"username":username,"password":password}).status_code==200
+other="syntheticsecond"
+assert httpx.post(api+"/v1/auth/register",data={"username":other,"password":password}).status_code==200
+def create_document(user):
+    auth=httpx.post(api+"/v1/auth/login",data={"username":user,"password":password})
+    assert auth.status_code==200
+    headers={"Authorization":"Bearer "+auth.json()["access_token"]}
+    with fitz.open() as doc:
+        doc.new_page().insert_text((72,72),"Synthetic laboratory report\nHemoglobin: 12 g/dL\nReference range: 11-16 g/dL")
+        data=doc.tobytes()
+    response=httpx.post(api+"/v1/documents",headers=headers,files={"file":("synthetic.pdf",data,"application/pdf")},data={"approved":"true"},timeout=60)
+    assert response.status_code==200
+    return response.json()["id"],headers
+own,own_headers=create_document(username)
+foreign,foreign_headers=create_document(other)
+assert own!=foreign
+assert httpx.get(api+"/v1/documents/"+foreign,headers=own_headers).status_code==404
+assert httpx.get(api+"/v1/documents/"+own,headers=foreign_headers).status_code==404
 with sync_playwright() as p:
     browser=p.chromium.launch()
     context=browser.new_context()
@@ -23,7 +41,9 @@ with sync_playwright() as p:
     assert cookie["httpOnly"] and cookie["sameSite"]=="Strict"
     assert 0 < cookie["expires"]-time.time() <= 900
     assert "medluna_session" not in page.evaluate("document.cookie")
-    assert page.request.get(base+"/api/documents").status==200
+    response=page.request.get(base+"/api/documents")
+    assert response.status==200
+    assert {row["id"] for row in response.json()}=={own}
     assert page.request.post(base+"/api/auth/logout",headers={"Origin":"https://example.invalid"}).status==403
     assert page.request.get(base+"/api/documents").status==200
     page.get_by_role("button",name="Sign out").click()
