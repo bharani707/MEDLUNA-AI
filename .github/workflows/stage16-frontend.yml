@@ -4,7 +4,7 @@ on:
     branches: [feature/stage16-premium-ui]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,10 +13,12 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install dependencies and generate lockfile when absent
+      - name: Install reproducible dependencies
         run: |
           if [ -f package-lock.json ]; then
             npm ci --no-audit --no-fund
@@ -25,7 +27,6 @@ jobs:
             npm ci --no-audit --no-fund
           fi
       - name: Export generated lockfile
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: medluna-stage16-package-lock
@@ -35,3 +36,14 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm audit --audit-level=high
+      - name: Commit resolved lockfile after passing validation
+        if: success()
+        working-directory: .
+        run: |
+          if ! git ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add frontend/package-lock.json
+            git commit -m "Stage 16.1: commit verified dependency lockfile"
+            git push origin HEAD:feature/stage16-premium-ui
+          fi
