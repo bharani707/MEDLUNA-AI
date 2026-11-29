@@ -58,6 +58,17 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Process document").click()
     expect(page.get_by_text("Document processed. Human review required.")).to_be_visible(timeout=120000)
     expect(page.get_by_test_id("document-count")).to_have_text("2")
+    expect(page.get_by_test_id("source-evidence")).to_contain_text("Hemoglobin: 13")
+    expect(page.get_by_test_id("extracted-findings")).to_contain_text("13")
+    expect(page.get_by_title("Local PDF preview")).to_have_attribute("sandbox","")
+    with page.expect_download() as download:
+        page.get_by_role("button",name="Export review JSON").click()
+    import json
+    with open(download.value.path(),encoding="utf-8") as stream:
+        exported=json.load(stream)
+    assert "Hemoglobin: 13" in exported["result"]["source_text"]
+    page.get_by_role("button",name="Clear review").click()
+    expect(page.get_by_test_id("source-evidence")).to_have_count(0)
     page.get_by_role("button",name="Sign out").click()
     page.wait_for_url(base+"/login")
     assert not any(c["name"]=="medluna_session" for c in context.cookies())
