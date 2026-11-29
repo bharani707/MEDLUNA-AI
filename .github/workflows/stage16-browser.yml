@@ -1,0 +1,26 @@
+name: Stage 16 browser
+on:
+  push:
+    branches: [feature/stage16-premium-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: python -m pip install playwright==1.56.0 && python -m playwright install --with-deps chromium
+      - run: |
+          cd frontend
+          npm run start > /tmp/medluna-next.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000 >/dev/null && break; sleep 1; done
+          python tests/theme-smoke.py
