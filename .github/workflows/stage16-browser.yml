@@ -24,3 +24,4 @@ jobs:
           npm run start > /tmp/medluna-next.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000 >/dev/null && break; sleep 1; done
           python tests/theme-smoke.py
+          python tests/auth-smoke.py
