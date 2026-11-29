@@ -16,7 +16,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - name: Install dependencies and generate lockfile when absent
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm ci --no-audit --no-fund
+          fi
+      - name: Export generated lockfile
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medluna-stage16-package-lock
+          path: frontend/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
       - run: npm run build
       - run: npm run typecheck
       - run: npm audit --audit-level=high
